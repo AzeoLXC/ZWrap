@@ -804,6 +804,7 @@ fun ZWrapApp(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .height(40.dp)
                                         .clip(CircleShape)
                                         .background(pillColor)
                                 ) {
