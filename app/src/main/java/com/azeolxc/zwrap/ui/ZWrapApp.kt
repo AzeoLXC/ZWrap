@@ -40,14 +40,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
@@ -82,6 +78,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -297,7 +295,7 @@ fun ZWrapApp() {
                 HorizontalDivider()
                 volumes.forEach { volume ->
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Filled.Storage, contentDescription = null) },
+                        icon = { Icon(FolderVector, contentDescription = null) },
                         label = {
                             Column {
                                 Text(volume.label)
@@ -326,7 +324,7 @@ fun ZWrapApp() {
                 shortcuts.forEach { (label, type) ->
                     val dir = File(Environment.getExternalStorageDirectory(), type)
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                        icon = { Icon(FolderVector, contentDescription = null) },
                         label = { Text(label) },
                         selected = safTree == null && currentDir.absolutePath == dir.absolutePath,
                         onClick = { navigateTo(dir) },
@@ -363,7 +361,7 @@ fun ZWrapApp() {
                 }
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 NavigationDrawerItem(
-                    icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                    icon = { Icon(FolderVector, contentDescription = null) },
                     label = { Text("Open folder with SAF") },
                     selected = safTree != null,
                     onClick = {
@@ -910,6 +908,38 @@ fun ZWrapApp() {
     }
 }
 
+
+private val FolderVector: ImageVector
+    get() = ImageVector.Builder(
+        name = "Folder", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f
+    ).apply {
+        path(fill = androidx.compose.ui.graphics.SolidColor(Color.Black)) {
+            moveTo(3f, 5f)
+            horizontalLineTo(9f)
+            lineTo(11f, 7f)
+            horizontalLineTo(21f)
+            verticalLineTo(19f)
+            horizontalLineTo(3f)
+            close()
+        }
+    }.build()
+
+private val FileVector: ImageVector
+    get() = ImageVector.Builder(
+        name = "File", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f
+    ).apply {
+        path(fill = androidx.compose.ui.graphics.SolidColor(Color.Black)) {
+            moveTo(6f, 2f)
+            horizontalLineTo(15f)
+            lineTo(20f, 7f)
+            verticalLineTo(22f)
+            horizontalLineTo(6f)
+            close()
+        }
+    }.build()
+
 private fun toggle(selection: Set<String>, entry: FileEntry): Set<String> {
     val path = entry.file.absolutePath
     return if (path in selection) selection - path else selection + path
@@ -954,7 +984,7 @@ private fun EntryRow(
                 )
             } else if (entry.isDirectory) {
                 Icon(
-                    Icons.Filled.Folder,
+                    FolderVector,
                     contentDescription = null,
                     tint = Color(0xFFEF6C00),
                     modifier = Modifier.size(32.dp)
@@ -962,7 +992,7 @@ private fun EntryRow(
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
-                        Icons.Filled.Description,
+                        FileVector,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(28.dp)
@@ -1046,14 +1076,14 @@ private fun EntryGridCell(
                 Icon(Icons.Filled.Check, contentDescription = "Selected")
             } else if (entry.isDirectory) {
                 Icon(
-                    Icons.Filled.Folder,
+                    FolderVector,
                     contentDescription = null,
                     tint = Color(0xFFEF6C00),
                     modifier = Modifier.size(44.dp)
                 )
             } else {
                 Icon(
-                    Icons.Filled.Description,
+                    FileVector,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(40.dp)
@@ -1100,7 +1130,7 @@ private fun SafRow(name: String, isDirectory: Boolean, size: Long, onClick: () -
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            if (isDirectory) Icons.Filled.Folder else Icons.Filled.Description,
+            if (isDirectory) FolderVector else FileVector,
             contentDescription = null,
             tint = if (isDirectory) {
                 Color(0xFFEF6C00)
