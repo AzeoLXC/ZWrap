@@ -1,6 +1,7 @@
 package com.azeolxc.zwrap
 
 import com.azeolxc.zwrap.data.FileEntry
+import com.azeolxc.zwrap.data.FileRepository
 import com.azeolxc.zwrap.data.SortMode
 import com.azeolxc.zwrap.data.StorageVolumeInfo
 import com.azeolxc.zwrap.data.breadcrumbSegments
@@ -71,5 +72,19 @@ class FileModelsTest {
             ),
             volumes.map { it.path }
         )
+    }
+
+    @Test
+    fun rootStatLinesParse() {
+        val dir = FileRepository.parseRootStatLine("directory|4096|1735689600|/system/app")
+        assertEquals(true, dir?.isDirectory)
+        assertEquals("app", dir?.name)
+        val file = FileRepository.parseRootStatLine(
+            "regular file|12345|1735689600|/data/local/tmp/a b.txt"
+        )
+        assertEquals(false, file?.isDirectory)
+        assertEquals(12345L, file?.size)
+        assertEquals(1735689600000L, file?.modified)
+        assertEquals(null, FileRepository.parseRootStatLine("garbage"))
     }
 }
