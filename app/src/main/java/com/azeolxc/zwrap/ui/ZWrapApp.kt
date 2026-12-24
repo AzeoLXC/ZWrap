@@ -648,13 +648,29 @@ fun ZWrapApp(
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onDarkThemeChange(!darkTheme) }
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
                         Icon(
                             MoonVector,
-                            contentDescription = "Dark theme",
+                            contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(22.dp)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            "Dark theme",
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
                         Switch(
                             checked = darkTheme,
                             onCheckedChange = { onDarkThemeChange(it) }
@@ -2505,13 +2521,19 @@ private val ExternalVector get() = lineIcon("External") {
     moveTo(14f, 5f); horizontalLineTo(19f); verticalLineTo(10f)
     moveTo(19f, 5f); lineTo(11f, 13f)
 }
-private val GearVector get() = lineIcon("Gear") {
-    moveTo(9f, 12f); arcTo(3f, 3f, 0f, true, true, 15f, 12f)
-    arcTo(3f, 3f, 0f, true, true, 9f, 12f)
-    moveTo(12f, 3f); verticalLineTo(6f); moveTo(12f, 18f); verticalLineTo(21f)
-    moveTo(3f, 12f); horizontalLineTo(6f); moveTo(18f, 12f); horizontalLineTo(21f)
-    moveTo(5.6f, 5.6f); lineTo(7.7f, 7.7f); moveTo(16.3f, 16.3f); lineTo(18.4f, 18.4f)
-    moveTo(18.4f, 5.6f); lineTo(16.3f, 7.7f); moveTo(7.7f, 16.3f); lineTo(5.6f, 18.4f)
+private val GearVector get() = lineIcon("Settings") {
+    moveTo(4f, 7f); horizontalLineTo(13f)
+    moveTo(17f, 7f); horizontalLineTo(20f)
+    moveTo(15f, 4.8f); arcTo(2.2f, 2.2f, 0f, true, true, 15f, 9.2f)
+    arcTo(2.2f, 2.2f, 0f, true, true, 15f, 4.8f)
+    moveTo(4f, 12f); horizontalLineTo(7f)
+    moveTo(11f, 12f); horizontalLineTo(20f)
+    moveTo(9f, 9.8f); arcTo(2.2f, 2.2f, 0f, true, true, 9f, 14.2f)
+    arcTo(2.2f, 2.2f, 0f, true, true, 9f, 9.8f)
+    moveTo(4f, 17f); horizontalLineTo(13f)
+    moveTo(17f, 17f); horizontalLineTo(20f)
+    moveTo(15f, 14.8f); arcTo(2.2f, 2.2f, 0f, true, true, 15f, 19.2f)
+    arcTo(2.2f, 2.2f, 0f, true, true, 15f, 14.8f)
 }
 private val CopyVector get() = lineIcon("Copy") {
     moveTo(9f, 9f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(9f); close()
