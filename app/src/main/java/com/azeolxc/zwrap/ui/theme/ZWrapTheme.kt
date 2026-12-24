@@ -13,31 +13,38 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFB34700),
+    primary = Color(0xFF5B67B8),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDBCB),
-    onPrimaryContainer = Color(0xFF351000),
-    secondary = Color(0xFF77574B),
-    background = Color(0xFFFFF8F0),
-    surface = Color(0xFFFFF8F0),
-    onSurface = Color(0xFF201A17)
+    primaryContainer = Color(0xFFDDE1F7),
+    onPrimaryContainer = Color(0xFF141A3D),
+    secondary = Color(0xFFEF6C00),
+    background = Color(0xFFF4F4F6),
+    surface = Color(0xFFF4F4F6),
+    surfaceContainer = Color(0xFF252D42),
+    onSurface = Color(0xFF171A24),
+    onSurfaceVariant = Color(0xFF5A6070)
 )
 
+// Familiar archive-manager palette: near-black list, navy bars,
+// periwinkle actions, orange folders.
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFFFB68F),
-    onPrimary = Color(0xFF552100),
-    primaryContainer = Color(0xFF7A3000),
-    onPrimaryContainer = Color(0xFFFFDBCB),
-    secondary = Color(0xFFE7BDB0),
-    background = Color(0xFF171310),
-    surface = Color(0xFF171310),
-    onSurface = Color(0xFFEDE0D8)
+    primary = Color(0xFF8B96D9),
+    onPrimary = Color(0xFF11162E),
+    primaryContainer = Color(0xFF39406B),
+    onPrimaryContainer = Color(0xFFE1E5FA),
+    secondary = Color(0xFFFFA726),
+    background = Color(0xFF121212),
+    surface = Color(0xFF121212),
+    surfaceContainer = Color(0xFF252D42),
+    surfaceContainerLow = Color(0xFF1B2133),
+    onSurface = Color(0xFFF2F2F2),
+    onSurfaceVariant = Color(0xFFA7ACBA)
 )
 
 @Composable
 fun ZWrapTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
