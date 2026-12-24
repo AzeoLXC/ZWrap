@@ -179,10 +179,10 @@ jobs:
           fi
           cd "${RUNNER_TEMP}/zwrap-artifact"
           subject="$(git -C "$GITHUB_WORKSPACE" log -1 --format=%s)"
-          caption="Build CI #${GITHUB_RUN_NUMBER}:
-          ${GITHUB_SHA}
+          subject_html="$(printf '%s' "$subject" | python3 -c 'import html,sys; print(html.escape(sys.stdin.read()))')"
+          caption="Build CI #${GITHUB_RUN_NUMBER}: ${GITHUB_SHA:0:7}
 
-          ${subject}"
+          <a href=\"https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}\">${subject_html}</a>"
           # Everything ships as one media group with the caption on the
           # last file so the text renders below the album. Stripped APKs keep the whole group far under the
           # 50 MB Telegram bot upload limit.
@@ -196,7 +196,7 @@ jobs:
             local apk item
             for apk in "$@"; do
               if [[ "$index" == "$last_index" && -n "$caption_text" ]]; then
-                item="$(python3 -c 'import json,sys; print(json.dumps({"type":"document","media":"attach://file"+sys.argv[2],"caption":sys.argv[1]}))' "$caption_text" "$index")"
+                item="$(python3 -c 'import json,sys; print(json.dumps({"type":"document","media":"attach://file"+sys.argv[2],"caption":sys.argv[1],"parse_mode":"HTML"}))' "$caption_text" "$index")"
               else
                 item="{\"type\":\"document\",\"media\":\"attach://file${index}\"}"
               fi
