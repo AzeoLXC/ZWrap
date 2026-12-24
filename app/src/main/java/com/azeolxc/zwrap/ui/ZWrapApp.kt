@@ -582,9 +582,11 @@ fun ZWrapApp() {
                                 Text(safStack.lastOrNull()?.second ?: "SAF folder")
                             } else {
                                 Column(
-                                    modifier = Modifier.clickable {
-                                        scope.launch { drawerState.open() }
-                                    }
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            scope.launch { drawerState.open() }
+                                        }
                                 ) {
                                     Text(
                                         currentDir.name.ifBlank {
@@ -594,13 +596,21 @@ fun ZWrapApp() {
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(
-                                        (currentDir.parent ?: "") + "  \u25BE",
-                                        fontSize = 14.sp,
-                                        color = Color(0xFFB9C0D4),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            currentDir.parent ?: "",
+                                            fontSize = 14.sp,
+                                            color = Color(0xFFB9C0D4),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            "\u25BE",
+                                            fontSize = 14.sp,
+                                            color = Color(0xFFB9C0D4)
+                                        )
+                                    }
                                 }
                             }
                         },
