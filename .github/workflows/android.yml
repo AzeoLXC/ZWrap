@@ -183,23 +183,30 @@ jobs:
           ${GITHUB_SHA}
 
           ${subject}"
-          # Telegram bots cannot upload files over 50 MB, so the universal
-          # APK stays in the GitHub artifact until the engine shrinks.
-          media='[]'
-          args=()
-          index=0
-          for apk in zwrap_*_arm64-v8a.apk zwrap_*_armeabi-v7a.apk zwrap_*_x86_64.apk zwrap_*_x86.apk SHA256SUMS.txt; do
-            item="{\"type\":\"document\",\"media\":\"attach://file${index}\"}"
-            if [[ "$index" == "0" ]]; then
-              item="$(python3 -c 'import json,sys; print(json.dumps({"type":"document","media":"attach://file0","caption":sys.argv[1]}))' "$caption")"
-            fi
-            media="$(python3 -c 'import json,sys; m=json.loads(sys.argv[1]); m.append(json.loads(sys.argv[2])); print(json.dumps(m))' "$media" "$item")"
-            args+=(-F "file${index}=@${apk}")
-            index=$((index + 1))
-          done
-          response="$(curl -sS -X POST "https://api.telegram.org/bot${TG_BOT_API}/sendMediaGroup" \
-            -F "chat_id=${TG_CHANNEL_ID}" -F "media=${media}" "${args[@]}")"
-          echo "$response" | python3 -c '
+          # Telegram bots cannot upload files over 50 MB, and a media
+          # group is rejected as a whole past that size too, so the APKs
+          # go out in pairs and the universal APK stays in the artifact.
+          send_group() {
+            local caption_text="$1"
+            shift
+            local media='[]'
+            local args=()
+            local index=0
+            local apk item
+            for apk in "$@"; do
+              if [[ "$index" == "0" && -n "$caption_text" ]]; then
+                item="$(python3 -c 'import json,sys; print(json.dumps({"type":"document","media":"attach://file0","caption":sys.argv[1]}))' "$caption_text")"
+              else
+                item="{\"type\":\"document\",\"media\":\"attach://file${index}\"}"
+              fi
+              media="$(python3 -c 'import json,sys; m=json.loads(sys.argv[1]); m.append(json.loads(sys.argv[2])); print(json.dumps(m))' "$media" "$item")"
+              args+=(-F "file${index}=@${apk}")
+              index=$((index + 1))
+            done
+            local response
+            response="$(curl -sS -X POST "https://api.telegram.org/bot${TG_BOT_API}/sendMediaGroup" \
+              -F "chat_id=${TG_CHANNEL_ID}" -F "media=${media}" "${args[@]}")"
+            echo "$response" | python3 -c '
           import json, sys
           d = json.load(sys.stdin)
           print("Telegram upload ok:", d.get("ok"))
@@ -207,6 +214,12 @@ jobs:
               print("::error title=Telegram upload::", d.get("error_code"), d.get("description"))
               sys.exit(1)
           '
+          }
+          send_group "$caption" zwrap_*_arm64-v8a.apk zwrap_*_armeabi-v7a.apk
+          send_group "" zwrap_*_x86_64.apk zwrap_*_x86.apk
+          curl -sS -X POST "https://api.telegram.org/bot${TG_BOT_API}/sendDocument" \
+              -F "chat_id=${TG_CHANNEL_ID}" -F "document=@SHA256SUMS.txt" | \
+              python3 -c 'import json,sys; d=json.load(sys.stdin); print("Telegram upload ok:", d.get("ok")); sys.exit(0 if d.get("ok") else 1)'
 
   engine-test:
     name: Engine instrumented test
