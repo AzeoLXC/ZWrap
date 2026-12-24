@@ -215,11 +215,8 @@ jobs:
               sys.exit(1)
           '
           }
-          send_group "$caption" zwrap_*_arm64-v8a.apk zwrap_*_armeabi-v7a.apk
-          send_group "" zwrap_*_x86_64.apk zwrap_*_x86.apk
-          curl -sS -X POST "https://api.telegram.org/bot${TG_BOT_API}/sendDocument" \
-              -F "chat_id=${TG_CHANNEL_ID}" -F "document=@SHA256SUMS.txt" | \
-              python3 -c 'import json,sys; d=json.load(sys.stdin); print("Telegram upload ok:", d.get("ok")); sys.exit(0 if d.get("ok") else 1)'
+          send_group "$caption" zwrap_*_arm64-v8a.apk zwrap_*_armeabi-v7a.apk \
+            zwrap_*_x86_64.apk zwrap_*_x86.apk zwrap_*_universal.apk SHA256SUMS.txt
 
   engine-test:
     name: Engine instrumented test
