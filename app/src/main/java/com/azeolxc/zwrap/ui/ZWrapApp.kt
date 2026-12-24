@@ -63,6 +63,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
@@ -334,7 +336,11 @@ fun ZWrapApp() {
             val uri = FileProvider.getUriForFile(
                 context, context.packageName + ".fileprovider", file
             )
-            val mime = context.contentResolver.getType(uri) ?: "*/*"
+            val mime = if (file.extension.equals("apk", true)) {
+                "application/vnd.android.package-archive"
+            } else {
+                context.contentResolver.getType(uri) ?: "*/*"
+            }
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, mime)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -418,7 +424,13 @@ fun ZWrapApp() {
                         selected = safTree == null &&
                             currentDir.absolutePath == volume.path,
                         onClick = { navigateTo(File(volume.path)) },
-                        modifier = Modifier.padding(horizontal = 12.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        colors = NavigationDrawerItemDefaults.colors(
+                            selectedContainerColor = Color(0xFF3A4566),
+                            selectedTextColor = Color.White,
+                            selectedIconColor = Color.White
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -437,7 +449,13 @@ fun ZWrapApp() {
                         label = { Text(label) },
                         selected = safTree == null && currentDir.absolutePath == dir.absolutePath,
                         onClick = { navigateTo(dir) },
-                        modifier = Modifier.padding(horizontal = 12.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        colors = NavigationDrawerItemDefaults.colors(
+                            selectedContainerColor = Color(0xFF3A4566),
+                            selectedTextColor = Color.White,
+                            selectedIconColor = Color.White
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
                 if (bookmarks.isNotEmpty()) {
@@ -464,7 +482,13 @@ fun ZWrapApp() {
                             },
                             selected = currentDir.absolutePath == path,
                             onClick = { navigateTo(File(path)) },
-                            modifier = Modifier.padding(horizontal = 12.dp)
+                            shape = RoundedCornerShape(10.dp),
+                        colors = NavigationDrawerItemDefaults.colors(
+                            selectedContainerColor = Color(0xFF3A4566),
+                            selectedTextColor = Color.White,
+                            selectedIconColor = Color.White
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -477,7 +501,13 @@ fun ZWrapApp() {
                         scope.launch { drawerState.close() }
                         safLauncher.launch(null)
                     },
-                    modifier = Modifier.padding(horizontal = 12.dp)
+                    shape = RoundedCornerShape(10.dp),
+                        colors = NavigationDrawerItemDefaults.colors(
+                            selectedContainerColor = Color(0xFF3A4566),
+                            selectedTextColor = Color.White,
+                            selectedIconColor = Color.White
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                 )
                 Spacer(Modifier.height(16.dp))
             }
@@ -1144,6 +1174,9 @@ fun ZWrapApp() {
                             .padding(horizontal = 20.dp, vertical = 14.dp)
                     )
                 }
+                if (!entry.isDirectory && entry.extension.equals("apk", true)) {
+                    item("Install") { openFile(entry.file) }
+                }
                 if (!entry.isDirectory && isArchive(entry.file)) {
                     item("View") { openArchive(entry.file) }
                     item("Extract here") {
@@ -1674,7 +1707,7 @@ private fun EntryRow(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(56.dp)
                 .clickable { onIconClick() },
             contentAlignment = Alignment.Center
         ) {
@@ -1685,46 +1718,26 @@ private fun EntryRow(
                     tint = MaterialTheme.colorScheme.primary
                 )
             } else if (entry.isDirectory) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        FolderVector,
-                        contentDescription = null,
-                        tint = Color(0xFFFFA726),
-                        modifier = Modifier.size(52.dp)
-                    )
-                    val emblem = when (entry.name) {
-                        "Download" -> "↓"
-                        "DCIM", "Pictures" -> "▣"
-                        "Music" -> "♪"
-                        "Movies" -> "▶"
-                        "Documents" -> "▤"
-                        "Android" -> "◆"
-                        "Alarms", "Notifications", "Ringtones" -> "♪"
-                        else -> ""
-                    }
-                    if (emblem.isNotEmpty()) {
-                        Text(
-                            emblem,
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 6.dp)
-                        )
-                    }
-                }
+                Icon(
+                    FolderVector,
+                    contentDescription = null,
+                    tint = Color(0xFFFFA726),
+                    modifier = Modifier.size(48.dp)
+                )
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         FileVector,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(40.dp)
+                        tint = fileTypeColor(entry.extension),
+                        modifier = Modifier.size(42.dp)
                     )
                     if (entry.extension.isNotEmpty()) {
                         Text(
                             entry.extension.take(5),
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = fileTypeColor(entry.extension)
                         )
                     }
                 }
@@ -1912,4 +1925,18 @@ private fun NameDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+private fun fileTypeColor(extension: String): Color = when (extension.lowercase()) {
+    "apk", "apks", "xapk" -> Color(0xFF66BB6A)
+    "zip", "7z", "rar", "tar", "gz", "bz2", "xz", "zst", "lz4", "iso" -> Color(0xFFFFB74D)
+    "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic" -> Color(0xFFBA68C8)
+    "mp3", "flac", "wav", "ogg", "m4a", "aac" -> Color(0xFF4FC3F7)
+    "mp4", "mkv", "avi", "mov", "webm" -> Color(0xFFE57373)
+    "pdf" -> Color(0xFFEF5350)
+    "doc", "docx", "odt", "rtf" -> Color(0xFF64B5F6)
+    "xls", "xlsx", "csv", "ods" -> Color(0xFF81C784)
+    "ppt", "pptx", "odp" -> Color(0xFFFF8A65)
+    "txt", "md", "log", "json", "xml" -> Color(0xFFB0BEC5)
+    else -> Color(0xFF90A4AE)
 }
