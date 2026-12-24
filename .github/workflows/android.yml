@@ -179,7 +179,7 @@ jobs:
           fi
           cd "${RUNNER_TEMP}/zwrap-artifact"
           subject="$(git -C "$GITHUB_WORKSPACE" log -1 --format=%s)"
-          caption="Trusted CI #${GITHUB_RUN_NUMBER}:
+          caption="Build CI #${GITHUB_RUN_NUMBER}:
           ${GITHUB_SHA}
 
           ${subject}"
