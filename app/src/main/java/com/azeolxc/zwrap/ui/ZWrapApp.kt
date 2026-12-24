@@ -1055,10 +1055,16 @@ fun ZWrapApp(
                                     }
                                     DropdownMenu(
                                         expanded = showOverflowMenu,
-                                        onDismissRequest = { showOverflowMenu = false }
+                                        onDismissRequest = { showOverflowMenu = false },
+                                        containerColor = MaterialTheme.colorScheme
+                                            .surfaceContainerHigh,
+                                        shape = RoundedCornerShape(20.dp)
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Multi-select") },
+                                            leadingIcon = {
+                                                Icon(SelectVector, contentDescription = null)
+                                            },
                                             onClick = {
                                                 selection =
                                                     entries.map { it.file.absolutePath }.toSet()
@@ -1067,6 +1073,9 @@ fun ZWrapApp(
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Create folder") },
+                                            leadingIcon = {
+                                                Icon(FolderPlusVector, contentDescription = null)
+                                            },
                                             onClick = {
                                                 dialogText = ""
                                                 dialog = "new-folder"
@@ -1075,6 +1084,9 @@ fun ZWrapApp(
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Create file") },
+                                            leadingIcon = {
+                                                Icon(FilePlusVector, contentDescription = null)
+                                            },
                                             onClick = {
                                                 dialogText = ""
                                                 dialog = "new-file"
@@ -1083,6 +1095,9 @@ fun ZWrapApp(
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Create archive") },
+                                            leadingIcon = {
+                                                Icon(ArchiveVector, contentDescription = null)
+                                            },
                                             onClick = {
                                                 dialogText = "archive"
                                                 createPassword = ""
@@ -1100,46 +1115,35 @@ fun ZWrapApp(
                                                     }
                                                 )
                                             },
+                                            leadingIcon = {
+                                                Icon(ShieldVector, contentDescription = null)
+                                            },
                                             onClick = {
                                                 showOverflowMenu = false
-                                                if (rootEnabled) {
-                                                    rootEnabled = false
-                                                    prefs.rootEnabled = false
-                                                } else {
-                                                    scope.launch {
-                                                        val granted = withContext(Dispatchers.IO) {
-                                                            runCatching {
-                                                                val process = ProcessBuilder(
-                                                                    "su", "-c", "id"
-                                                                ).redirectErrorStream(true).start()
-                                                                val output = process.inputStream
-                                                                    .bufferedReader().readText()
-                                                                process.waitFor() == 0 &&
-                                                                    output.contains("uid=0")
-                                                            }.getOrDefault(false)
-                                                        }
-                                                        rootEnabled = granted
-                                                        prefs.rootEnabled = granted
-                                                        snackbar.showSnackbar(
-                                                            if (granted) {
-                                                                "Root enabled"
-                                                            } else {
-                                                                "Root access denied or unavailable"
-                                                            }
-                                                        )
-                                                    }
-                                                }
+                                                toggleRoot()
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("About") },
+                                            text = { Text("About ZWrap") },
+                                            leadingIcon = {
+                                                Icon(InfoVector, contentDescription = null)
+                                            },
                                             onClick = {
                                                 dialog = "about"
                                                 showOverflowMenu = false
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Exit") },
+                                            text = {
+                                                Text("Exit", color = Color(0xFFE57373))
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    ExitVector,
+                                                    contentDescription = null,
+                                                    tint = Color(0xFFE57373)
+                                                )
+                                            },
                                             onClick = {
                                                 showOverflowMenu = false
                                                 (context as? android.app.Activity)?.finish()
