@@ -74,7 +74,7 @@ fun formatSize(bytes: Long): String {
     return String.format(Locale.US, "%.1f %s", value, units[unit])
 }
 
-private val dateFormat = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.getDefault())
+private val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
 
 fun formatDate(millis: Long): String =
     if (millis <= 0) "-" else dateFormat.format(Date(millis))
