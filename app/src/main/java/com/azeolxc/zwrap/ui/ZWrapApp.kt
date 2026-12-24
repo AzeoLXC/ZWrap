@@ -60,7 +60,6 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenuItem
@@ -108,6 +107,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.graphics.Brush
@@ -1925,7 +1925,7 @@ fun ZWrapApp(
 
     when (dialog) {
         "about" -> {
-            AlertDialog(
+            SpringDialog(
                 onDismissRequest = { dialog = null },
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(28.dp),
@@ -2064,7 +2064,7 @@ fun ZWrapApp(
             )
         }
         "settings" -> {
-            AlertDialog(
+            SpringDialog(
                 onDismissRequest = { dialog = null },
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(24.dp),
@@ -2141,7 +2141,7 @@ fun ZWrapApp(
             )
         }
         "delete" -> {
-            AlertDialog(
+            SpringDialog(
                 onDismissRequest = { dialog = null },
                 title = { Text("Delete ${selectedEntries.size} item(s)?") },
                 text = { Text("This cannot be undone.") },
@@ -2171,7 +2171,7 @@ fun ZWrapApp(
                         }
                     }
                 }
-                AlertDialog(
+                SpringDialog(
                     onDismissRequest = { dialog = null },
                     title = { Text(entry.name) },
                     text = {
@@ -2203,7 +2203,7 @@ fun ZWrapApp(
             }
         }
         "archive-password" -> {
-            AlertDialog(
+            SpringDialog(
                 onDismissRequest = { dialog = null },
                 title = { Text("Archive password") },
                 text = {
@@ -2232,7 +2232,7 @@ fun ZWrapApp(
         "extract" -> {
             val entry = dialogEntry
             if (entry != null) {
-                AlertDialog(
+                SpringDialog(
                     onDismissRequest = { dialog = null },
                     title = { Text("Extract ${entry.name}") },
                     text = {
@@ -2329,7 +2329,7 @@ fun ZWrapApp(
             }
         }
         "create-archive" -> {
-            AlertDialog(
+            SpringDialog(
                 onDismissRequest = { dialog = null },
                 title = { Text("New archive") },
                 text = {
@@ -2473,7 +2473,7 @@ fun ZWrapApp(
         }
     }
     if (busy != null) {
-        AlertDialog(
+        SpringDialog(
             onDismissRequest = {},
             title = { Text(busy!!) },
             text = { Text("Working, please wait") },
@@ -2722,6 +2722,66 @@ private fun toggle(selection: Set<String>, entry: FileEntry): Set<String> {
 }
 
 
+
+@Composable
+private fun SpringDialog(
+    onDismissRequest: () -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(28.dp),
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    confirmButton: @Composable () -> Unit = {},
+    dismissButton: (@Composable () -> Unit)? = null
+) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    Dialog(onDismissRequest = onDismissRequest) {
+        AnimatedVisibility(
+            visible = shown,
+            enter = fadeIn(tween(160)) + scaleIn(
+                spring(dampingRatio = 0.75f, stiffness = 360f),
+                initialScale = 0.88f
+            ) + slideInVertically(
+                spring(dampingRatio = 0.75f, stiffness = 360f)
+            ) { it / 8 },
+            exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.94f)
+        ) {
+            Surface(
+                shape = shape,
+                color = containerColor,
+                shadowElevation = 16.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    if (title != null) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.material3.LocalTextStyle provides
+                                MaterialTheme.typography.titleLarge
+                        ) { title() }
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    if (text != null) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.material3.LocalTextStyle provides
+                                MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant
+                                )
+                        ) { text() }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.End,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (dismissButton != null) dismissButton()
+                        confirmButton()
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun SpringMenu(
@@ -3186,7 +3246,7 @@ private fun NameDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    AlertDialog(
+    SpringDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
