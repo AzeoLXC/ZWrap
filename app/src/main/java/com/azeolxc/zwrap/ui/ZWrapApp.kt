@@ -1269,24 +1269,24 @@ fun ZWrapApp(
                                 .fillMaxWidth()
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.Start
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             if (selectedEntries.size == 1 &&
                                 isArchive(selectedEntries.first().file)
                             ) {
-                                TextButton(onClick = {
+                                SelectionAction(EyeVector, "View") {
                                     val f = selectedEntries.first().file
                                     selection = emptySet()
                                     openArchive(f)
-                                }) { Text("View") }
-                                TextButton(onClick = {
+                                }
+                                SelectionAction(ExtractVector, "Extract") {
                                     dialogEntry = selectedEntries.first()
                                     extractPassword = ""
                                     dialog = "extract"
-                                }) { Text("Extract") }
+                                }
                             }
-                            TextButton(onClick = {
+                            SelectionAction(ArchiveVector, "Compress") {
                                 dialogText = if (selectedEntries.size == 1) {
                                     selectedEntries.first().name.substringBeforeLast('.')
                                 } else {
@@ -1294,29 +1294,31 @@ fun ZWrapApp(
                                 }
                                 createPassword = ""
                                 dialog = "create-archive"
-                            }) { Text("Compress") }
-                            TextButton(onClick = {
+                            }
+                            SelectionAction(ShareVector, "Share") {
                                 shareFiles(selectedEntries.map { it.file })
-                            }) { Text("Share") }
-                            TextButton(onClick = {
+                            }
+                            SelectionAction(CopyVector, "Copy") {
                                 clipboard = ClipboardState(selectedEntries, move = false)
                                 selection = emptySet()
-                            }) { Text("Copy") }
-                            TextButton(onClick = {
+                            }
+                            SelectionAction(CutVector, "Cut") {
                                 clipboard = ClipboardState(selectedEntries, move = true)
                                 selection = emptySet()
-                            }) { Text("Cut") }
-                            TextButton(onClick = { dialog = "delete" }) { Text("Delete") }
+                            }
+                            SelectionAction(
+                                Icons.Filled.Delete, "Delete", danger = true
+                            ) { dialog = "delete" }
                             if (selectedEntries.size == 1) {
-                                TextButton(onClick = {
+                                SelectionAction(PencilVector, "Rename") {
                                     dialogEntry = selectedEntries.first()
                                     dialogText = dialogEntry!!.name
                                     dialog = "rename"
-                                }) { Text("Rename") }
-                                TextButton(onClick = {
+                                }
+                                SelectionAction(InfoVector, "Info") {
                                     dialogEntry = selectedEntries.first()
                                     dialog = "info"
-                                }) { Text("Info") }
+                                }
                             }
                         }
                     } else if (clipboard != null) {
@@ -2718,6 +2720,37 @@ private fun MenuSectionLabel(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
     )
+}
+
+@Composable
+private fun SelectionAction(
+    icon: ImageVector,
+    label: String,
+    danger: Boolean = false,
+    onClick: () -> Unit
+) {
+    val color = if (danger) {
+        Color(0xFFE57373)
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (danger) color else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(21.dp)
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(label, fontSize = 11.5.sp, color = color, maxLines = 1)
+    }
 }
 
 @Composable
