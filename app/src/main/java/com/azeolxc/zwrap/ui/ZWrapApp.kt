@@ -692,6 +692,15 @@ fun ZWrapApp(
                             actionIconContentColor = Color.White
                         ),
                         navigationIcon = {
+                            Row {
+                                IconButton(onClick = {
+                                    scope.launch { drawerState.open() }
+                                }) {
+                                    Icon(
+                                        Icons.Filled.Menu,
+                                        contentDescription = "Open sidebar"
+                                    )
+                                }
                             IconButton(onClick = {
                                 val parent = currentDir.parentFile
                                 when {
@@ -712,6 +721,7 @@ fun ZWrapApp(
                                     Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Up"
                                 )
+                            }
                             }
                         },
                         title = {
