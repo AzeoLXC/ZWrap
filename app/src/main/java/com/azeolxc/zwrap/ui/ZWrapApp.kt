@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -393,7 +394,7 @@ fun ZWrapApp() {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(modifier = Modifier.widthIn(max = 300.dp)) {
                 Text(
                     "ZWrap",
                     style = MaterialTheme.typography.titleLarge,
@@ -530,7 +531,7 @@ fun ZWrapApp() {
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        currentDir.parent ?: "",
+                                        (currentDir.parent ?: "") + "  \u25BE",
                                         fontSize = 14.sp,
                                         color = Color(0xFFB9C0D4),
                                         maxLines = 1,
