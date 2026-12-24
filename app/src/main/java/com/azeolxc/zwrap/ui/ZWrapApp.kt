@@ -622,7 +622,10 @@ fun ZWrapApp() {
                                         )
                                         .padding(start = 12.dp)
                                 ) {
-                                    Box(modifier = Modifier.weight(1f)) {
+                                    Box(
+                                        contentAlignment = Alignment.CenterStart,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
                                         if (searchQuery.isNullOrEmpty()) {
                                             Text(
                                                 "Search in this folder and below",
