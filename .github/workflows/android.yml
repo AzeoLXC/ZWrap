@@ -80,7 +80,9 @@ jobs:
           ORG_GRADLE_PROJECT_ZWRAP_KEY_PASSWORD: ${{ secrets.ZWRAP_KEY_PASSWORD }}
         run: |
           bash ./gradlew --stacktrace -PversionCodeOverride="$(git rev-list --count HEAD)" \
-            testDebugUnitTest lintDebug assembleDebug assembleRelease \
+            testUniversalDebugUnitTest lintUniversalDebug assembleUniversalDebug \
+            assembleArm64Release assembleArmv7Release assembleX8664Release \
+            assembleX86Release assembleUniversalRelease \
             2>&1 | tee /tmp/zwrap-build.log
           test ${PIPESTATUS[0]} -eq 0
 
@@ -108,9 +110,9 @@ jobs:
         run: |
           {
             echo "### APK sizes"
-            stat --printf='- Debug: %s bytes\n' app/build/outputs/apk/debug/app-debug.apk
-            stat --printf='- Release: %s bytes\n' app/build/outputs/apk/release/app-release.apk 2>/dev/null || \
-              stat --printf='- Release (unsigned): %s bytes\n' app/build/outputs/apk/release/app-release-unsigned.apk
+            stat --printf='- Debug: %s bytes\n' app/build/outputs/apk/universal/debug/app-universal-debug.apk
+            stat --printf='- Release: %s bytes\n' app/build/outputs/apk/arm64/release/app-arm64-release.apk 2>/dev/null || \
+              stat --printf='- Release (unsigned): %s bytes\n' app/build/outputs/apk/arm64/release/app-arm64-release-unsigned.apk
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test and lint reports on failure
@@ -121,9 +123,9 @@ jobs:
           path: |
             app/build/reports/tests/
             app/build/test-results/
-            app/build/reports/lint-results-debug.html
-            app/build/reports/lint-results-debug.xml
-            app/build/reports/lint-results-debug.txt
+            app/build/reports/lint-results-universalDebug.html
+            app/build/reports/lint-results-universalDebug.xml
+            app/build/reports/lint-results-universalDebug.txt
           if-no-files-found: ignore
           retention-days: 14
 
@@ -135,21 +137,26 @@ jobs:
           set -euo pipefail
           version_name="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)"
           version_code="$(git rev-list --count HEAD)"
-          build_stamp="v${version_name}-${version_code}-${GITHUB_SHA:0:7}"
-          if [[ "$SIGNING_AVAILABLE" == "true" ]]; then
-            apk_source="app/build/outputs/apk/release/app-release.apk"
-            apk_name="ZWrap-${build_stamp}.apk"
-          else
-            apk_source="app/build/outputs/apk/debug/app-debug.apk"
-            apk_name="ZWrap-debug-${build_stamp}.apk"
-          fi
+          build_stamp="${version_name}_${version_code}_${GITHUB_SHA:0:7}"
           mkdir -p "${RUNNER_TEMP}/zwrap-artifact"
-          cp "${apk_source}" "${RUNNER_TEMP}/zwrap-artifact/${apk_name}"
+          if [[ "$SIGNING_AVAILABLE" == "true" ]]; then
+            for pair in "arm64:arm64-v8a" "armv7:armeabi-v7a" "x8664:x86_64" "x86:x86" "universal:universal"; do
+              flavor="${pair%%:*}"
+              abi="${pair##*:}"
+              apk_name="zwrap_${build_stamp}_${abi}.apk"
+              cp "app/build/outputs/apk/${flavor}/release/app-${flavor}-release.apk" \
+                "${RUNNER_TEMP}/zwrap-artifact/${apk_name}"
+            done
+          else
+            apk_name="zwrap_${build_stamp}_universal-debug.apk"
+            cp "app/build/outputs/apk/universal/debug/app-universal-debug.apk" \
+              "${RUNNER_TEMP}/zwrap-artifact/${apk_name}"
+          fi
           (
             cd "${RUNNER_TEMP}/zwrap-artifact"
-            sha256sum "${apk_name}" > "${apk_name}.sha256"
+            sha256sum ./*.apk > SHA256SUMS.txt
           )
-          echo "name=${apk_name}" >> "${GITHUB_OUTPUT}"
+          echo "name=zwrap_${build_stamp}" >> "${GITHUB_OUTPUT}"
 
       - name: Upload versioned APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -200,4 +207,4 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: bash ./gradlew connectedDebugAndroidTest --stacktrace
+          script: bash ./gradlew connectedUniversalDebugAndroidTest --stacktrace
