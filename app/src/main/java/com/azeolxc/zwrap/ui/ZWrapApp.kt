@@ -1,0 +1,1154 @@
+package com.azeolxc.zwrap.ui
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.DocumentsContract
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.azeolxc.zwrap.data.FileEntry
+import com.azeolxc.zwrap.data.FileRepository
+import com.azeolxc.zwrap.data.Prefs
+import com.azeolxc.zwrap.data.SortMode
+import com.azeolxc.zwrap.data.StorageVolumeInfo
+import com.azeolxc.zwrap.data.ViewMode
+import com.azeolxc.zwrap.data.breadcrumbSegments
+import com.azeolxc.zwrap.data.formatDate
+import com.azeolxc.zwrap.data.formatSize
+import com.azeolxc.zwrap.data.hasAllFilesAccess
+import com.azeolxc.zwrap.data.listStorageVolumes
+import com.azeolxc.zwrap.data.sortEntries
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private data class ClipboardState(val entries: List<FileEntry>, val move: Boolean)
+
+private data class SafEntry(val documentId: String, val name: String, val isDirectory: Boolean, val size: Long)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun ZWrapApp() {
+    val context = LocalContext.current
+    val prefs = remember { Prefs(context) }
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+
+    var volumes by remember { mutableStateOf(listStorageVolumes(context)) }
+    var currentDir by remember {
+        mutableStateOf(
+            prefs.lastPath?.let { File(it) }?.takeIf { it.isDirectory }
+                ?: Environment.getExternalStorageDirectory()
+        )
+    }
+    var entries by remember { mutableStateOf<List<FileEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var selection by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var clipboard by remember { mutableStateOf<ClipboardState?>(null) }
+    var sortMode by remember { mutableStateOf(prefs.sortMode) }
+    var sortDescending by remember { mutableStateOf(prefs.sortDescending) }
+    var viewMode by remember { mutableStateOf(prefs.viewMode) }
+    var showHidden by remember { mutableStateOf(prefs.showHidden) }
+    var bookmarks by remember { mutableStateOf(prefs.bookmarks) }
+    var searchQuery by remember { mutableStateOf<String?>(null) }
+    var hasAccess by remember { mutableStateOf(hasAllFilesAccess()) }
+    var safTree by remember { mutableStateOf<Uri?>(null) }
+    var safStack by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var safEntries by remember { mutableStateOf<List<SafEntry>>(emptyList()) }
+
+    var showViewMenu by remember { mutableStateOf(false) }
+    var showOverflow by remember { mutableStateOf(false) }
+    var fabExpanded by remember { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf<String?>(null) }
+    var dialogEntry by remember { mutableStateOf<FileEntry?>(null) }
+    var dialogText by remember { mutableStateOf("") }
+
+    fun refreshVolumes() {
+        volumes = listStorageVolumes(context)
+        hasAccess = hasAllFilesAccess()
+    }
+
+    // SD cards and USB drives come and go; refresh the volume list on
+    // every mount change so no volume silently disappears or lingers.
+    DisposableEffect(Unit) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) = refreshVolumes()
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_MEDIA_MOUNTED)
+            addAction(Intent.ACTION_MEDIA_UNMOUNTED)
+            addAction(Intent.ACTION_MEDIA_EJECT)
+            addAction(Intent.ACTION_MEDIA_REMOVED)
+            addDataScheme("file")
+        }
+        ContextCompat.registerReceiver(
+            context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+
+    suspend fun loadEntries() {
+        loading = true
+        val query = searchQuery
+        val loaded = withContext(Dispatchers.IO) {
+            if (query.isNullOrBlank()) {
+                FileRepository.list(currentDir, showHidden)
+            } else {
+                FileRepository.search(currentDir, query, showHidden)
+            }
+        }
+        entries = sortEntries(loaded, sortMode, sortDescending)
+        loading = false
+    }
+
+    LaunchedEffect(currentDir, sortMode, sortDescending, showHidden, searchQuery) {
+        selection = emptySet()
+        prefs.lastPath = currentDir.absolutePath
+        loadEntries()
+    }
+
+    suspend fun loadSaf() {
+        val tree = safTree ?: return
+        val parentId = safStack.lastOrNull()?.first
+            ?: DocumentsContract.getTreeDocumentId(tree)
+        safEntries = withContext(Dispatchers.IO) {
+            val childrenUri =
+                DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+            val result = mutableListOf<SafEntry>()
+            context.contentResolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_SIZE
+                ),
+                null, null, null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    result += SafEntry(
+                        documentId = cursor.getString(0) ?: "",
+                        name = cursor.getString(1) ?: "",
+                        isDirectory = cursor.getString(2) ==
+                            DocumentsContract.Document.MIME_TYPE_DIR,
+                        size = if (cursor.isNull(3)) 0L else cursor.getLong(3)
+                    )
+                }
+            }
+            result.sortedWith(
+                compareByDescending<SafEntry> { it.isDirectory }
+                    .thenBy { it.name.lowercase() }
+            )
+        }
+    }
+
+    LaunchedEffect(safTree, safStack) { loadSaf() }
+
+    val safLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            safTree = uri
+            safStack = emptyList()
+        }
+    }
+
+    fun navigateTo(dir: File) {
+        safTree = null
+        searchQuery = null
+        currentDir = dir
+        scope.launch { drawerState.close() }
+    }
+
+    fun runOperation(block: () -> Result<*>, successMessage: String) {
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { block() }
+            result.onSuccess {
+                snackbar.showSnackbar(successMessage)
+                loadEntries()
+            }.onFailure { error ->
+                snackbar.showSnackbar(error.message ?: "Operation failed")
+            }
+        }
+    }
+
+    BackHandler(enabled = safTree != null || searchQuery != null || selection.isNotEmpty()) {
+        when {
+            selection.isNotEmpty() -> selection = emptySet()
+            searchQuery != null -> searchQuery = null
+            safStack.isNotEmpty() -> safStack = safStack.dropLast(1)
+            else -> safTree = null
+        }
+    }
+    BackHandler(
+        enabled = safTree == null && searchQuery == null && selection.isEmpty() &&
+            currentDir.parentFile != null &&
+            volumes.none { it.path == currentDir.absolutePath }
+    ) {
+        currentDir.parentFile?.let { currentDir = it }
+    }
+
+    val selectedEntries = entries.filter { it.file.absolutePath in selection }
+    val currentVolume = volumes.firstOrNull {
+        currentDir.absolutePath == it.path ||
+            currentDir.absolutePath.startsWith(it.path + "/")
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Text(
+                    "ZWrap",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(16.dp)
+                )
+                HorizontalDivider()
+                volumes.forEach { volume ->
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Filled.Storage, contentDescription = null) },
+                        label = {
+                            Column {
+                                Text(volume.label)
+                                Text(
+                                    "${volume.path} · ${formatSize(volume.freeBytes)} free",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
+                        selected = safTree == null &&
+                            currentDir.absolutePath == volume.path,
+                        onClick = { navigateTo(File(volume.path)) },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                val shortcuts = listOf(
+                    "Download" to Environment.DIRECTORY_DOWNLOADS,
+                    "Documents" to Environment.DIRECTORY_DOCUMENTS,
+                    "DCIM" to Environment.DIRECTORY_DCIM,
+                    "Pictures" to Environment.DIRECTORY_PICTURES,
+                    "Music" to Environment.DIRECTORY_MUSIC,
+                    "Movies" to Environment.DIRECTORY_MOVIES
+                )
+                shortcuts.forEach { (label, type) ->
+                    val dir = File(Environment.getExternalStorageDirectory(), type)
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                        label = { Text(label) },
+                        selected = safTree == null && currentDir.absolutePath == dir.absolutePath,
+                        onClick = { navigateTo(dir) },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
+                if (bookmarks.isNotEmpty()) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    Text(
+                        "Bookmarks",
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                    bookmarks.forEach { path ->
+                        NavigationDrawerItem(
+                            icon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                            label = {
+                                Column {
+                                    Text(File(path).name.ifBlank { path })
+                                    Text(
+                                        path,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            },
+                            selected = currentDir.absolutePath == path,
+                            onClick = { navigateTo(File(path)) },
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                NavigationDrawerItem(
+                    icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                    label = { Text("Open folder with SAF") },
+                    selected = safTree != null,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        safLauncher.launch(null)
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    ) {
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                Column {
+                    TopAppBar(
+                        navigationIcon = {
+                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                Icon(Icons.Filled.Menu, contentDescription = "Locations")
+                            }
+                        },
+                        title = {
+                            if (selection.isNotEmpty()) {
+                                Text("${selection.size} selected")
+                            } else if (safTree != null) {
+                                Text(safStack.lastOrNull()?.second ?: "SAF folder")
+                            } else {
+                                Text(
+                                    currentDir.name.ifBlank { currentDir.absolutePath },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        },
+                        actions = {
+                            if (selection.isNotEmpty()) {
+                                IconButton(onClick = { selection = emptySet() }) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Clear selection")
+                                }
+                            } else {
+                                IconButton(onClick = {
+                                    searchQuery = if (searchQuery == null) "" else null
+                                }) {
+                                    Icon(Icons.Filled.Search, contentDescription = "Search")
+                                }
+                                Box {
+                                    IconButton(onClick = { showViewMenu = true }) {
+                                        Icon(Icons.Filled.MoreVert, contentDescription = "View and sort")
+                                    }
+                                    DropdownMenu(
+                                        expanded = showViewMenu,
+                                        onDismissRequest = { showViewMenu = false }
+                                    ) {
+                                        ViewMode.entries.forEach { mode ->
+                                            DropdownMenuItem(
+                                                text = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                                                leadingIcon = {
+                                                    if (viewMode == mode) {
+                                                        Icon(Icons.Filled.Check, contentDescription = null)
+                                                    }
+                                                },
+                                                onClick = {
+                                                    viewMode = mode
+                                                    prefs.viewMode = mode
+                                                    showViewMenu = false
+                                                }
+                                            )
+                                        }
+                                        HorizontalDivider()
+                                        DropdownMenuItem(
+                                            text = { Text(if (showHidden) "Hide hidden files" else "Show hidden files") },
+                                            onClick = {
+                                                showHidden = !showHidden
+                                                prefs.showHidden = showHidden
+                                                showViewMenu = false
+                                            }
+                                        )
+                                        HorizontalDivider()
+                                        SortMode.entries.forEach { mode ->
+                                            DropdownMenuItem(
+                                                text = { Text("Sort by ${mode.name.lowercase()}") },
+                                                leadingIcon = {
+                                                    if (sortMode == mode) {
+                                                        Icon(Icons.Filled.Check, contentDescription = null)
+                                                    }
+                                                },
+                                                onClick = {
+                                                    sortMode = mode
+                                                    prefs.sortMode = mode
+                                                    showViewMenu = false
+                                                }
+                                            )
+                                        }
+                                        DropdownMenuItem(
+                                            text = { Text(if (sortDescending) "Ascending" else "Descending") },
+                                            onClick = {
+                                                sortDescending = !sortDescending
+                                                prefs.sortDescending = sortDescending
+                                                showViewMenu = false
+                                            }
+                                        )
+                                    }
+                                }
+                                Box {
+                                    IconButton(onClick = { showOverflow = true }) {
+                                        Icon(Icons.Filled.MoreVert, contentDescription = "More")
+                                    }
+                                    DropdownMenu(
+                                        expanded = showOverflow,
+                                        onDismissRequest = { showOverflow = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Bookmark this folder") },
+                                            onClick = {
+                                                if (currentDir.absolutePath !in bookmarks) {
+                                                    bookmarks = bookmarks + currentDir.absolutePath
+                                                    prefs.bookmarks = bookmarks
+                                                }
+                                                showOverflow = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Select all") },
+                                            onClick = {
+                                                selection = entries.map { it.file.absolutePath }.toSet()
+                                                showOverflow = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Refresh") },
+                                            onClick = {
+                                                refreshVolumes()
+                                                scope.launch { loadEntries() }
+                                                showOverflow = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    )
+                    if (searchQuery != null) {
+                        OutlinedTextField(
+                            value = searchQuery ?: "",
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("Search in this folder and below") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    } else if (safTree == null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            breadcrumbSegments(currentDir.absolutePath)
+                                .forEachIndexed { index, (label, path) ->
+                                    if (index > 0) {
+                                        Text(
+                                            "›",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(
+                                        label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (path == currentDir.absolutePath) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Normal
+                                        },
+                                        modifier = Modifier
+                                            .clickable { currentDir = File(path) }
+                                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                                    )
+                                }
+                        }
+                    }
+                    if (!hasAccess && safTree == null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "All-files access is off. Grant it for the full " +
+                                    "file manager, or open a folder with SAF from the drawer.",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = {
+                                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    Intent(
+                                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                        Uri.parse("package:${context.packageName}")
+                                    )
+                                } else {
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = Uri.parse("package:${context.packageName}")
+                                    }
+                                }
+                                runCatching { context.startActivity(intent) }
+                            }) { Text("Grant") }
+                            TextButton(onClick = { refreshVolumes() }) { Text("Recheck") }
+                        }
+                    }
+                }
+            },
+            bottomBar = {
+                Column {
+                    if (selection.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            TextButton(onClick = {
+                                clipboard = ClipboardState(selectedEntries, move = false)
+                                selection = emptySet()
+                            }) { Text("Copy") }
+                            TextButton(onClick = {
+                                clipboard = ClipboardState(selectedEntries, move = true)
+                                selection = emptySet()
+                            }) { Text("Cut") }
+                            TextButton(onClick = { dialog = "delete" }) { Text("Delete") }
+                            if (selectedEntries.size == 1) {
+                                TextButton(onClick = {
+                                    dialogEntry = selectedEntries.first()
+                                    dialogText = dialogEntry!!.name
+                                    dialog = "rename"
+                                }) { Text("Rename") }
+                                TextButton(onClick = {
+                                    dialogEntry = selectedEntries.first()
+                                    dialog = "info"
+                                }) { Text("Info") }
+                            }
+                        }
+                    } else if (clipboard != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${clipboard!!.entries.size} item(s) to " +
+                                    if (clipboard!!.move) "move" else "copy",
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = {
+                                val clip = clipboard!!
+                                clipboard = null
+                                runOperation(
+                                    {
+                                        FileRepository.transfer(
+                                            clip.entries, currentDir, clip.move
+                                        )
+                                    },
+                                    if (clip.move) "Moved" else "Copied"
+                                )
+                            }) { Text("Paste here") }
+                            TextButton(onClick = { clipboard = null }) { Text("Cancel") }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        val shown = if (safTree != null) safEntries.size else entries.size
+                        Text(
+                            "$shown items",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (selection.isNotEmpty()) {
+                            Text(
+                                formatSize(selectedEntries.sumOf { it.size }),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        } else if (currentVolume != null && safTree == null) {
+                            Text(
+                                "${formatSize(currentVolume.freeBytes)} free of " +
+                                    formatSize(currentVolume.totalBytes),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (safTree == null && selection.isEmpty()) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (fabExpanded) {
+                            SmallFloatingActionButton(onClick = {
+                                fabExpanded = false
+                                dialogText = ""
+                                dialog = "new-folder"
+                            }) { Text("Folder", modifier = Modifier.padding(horizontal = 8.dp)) }
+                            Spacer(Modifier.height(8.dp))
+                            SmallFloatingActionButton(onClick = {
+                                fabExpanded = false
+                                dialogText = ""
+                                dialog = "new-file"
+                            }) { Text("File", modifier = Modifier.padding(horizontal = 8.dp)) }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        FloatingActionButton(onClick = { fabExpanded = !fabExpanded }) {
+                            Icon(
+                                if (fabExpanded) Icons.Filled.Close else Icons.Filled.Add,
+                                contentDescription = "New"
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                when {
+                    safTree != null -> {
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            if (safStack.isNotEmpty()) {
+                                item {
+                                    SafRow("..", true, 0L) {
+                                        safStack = safStack.dropLast(1)
+                                    }
+                                }
+                            }
+                            items(safEntries, key = { it.documentId }) { entry ->
+                                SafRow(entry.name, entry.isDirectory, entry.size) {
+                                    if (entry.isDirectory) {
+                                        safStack = safStack + (entry.documentId to entry.name)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    loading -> {
+                        Text(
+                            "Loading…",
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                    entries.isEmpty() -> {
+                        Text(
+                            if (searchQuery.isNullOrBlank()) {
+                                "Empty folder"
+                            } else {
+                                "No matches"
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                    viewMode == ViewMode.GRID -> {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(96.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(entries, key = { it.file.absolutePath }) { entry ->
+                                EntryGridCell(
+                                    entry = entry,
+                                    selected = entry.file.absolutePath in selection,
+                                    onIconClick = {
+                                        selection = toggle(selection, entry)
+                                    },
+                                    onClick = {
+                                        if (entry.isDirectory) {
+                                            currentDir = entry.file
+                                        } else {
+                                            selection = toggle(selection, entry)
+                                        }
+                                    },
+                                    onLongClick = {
+                                        selection = selection + entry.file.absolutePath
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            if (searchQuery.isNullOrBlank() &&
+                                currentDir.parentFile != null &&
+                                volumes.none { it.path == currentDir.absolutePath }
+                            ) {
+                                item {
+                                    ParentRow {
+                                        currentDir.parentFile?.let { currentDir = it }
+                                    }
+                                }
+                            }
+                            items(entries, key = { it.file.absolutePath }) { entry ->
+                                EntryRow(
+                                    entry = entry,
+                                    compact = viewMode == ViewMode.COMPACT,
+                                    selected = entry.file.absolutePath in selection,
+                                    showPath = !searchQuery.isNullOrBlank(),
+                                    onIconClick = {
+                                        selection = toggle(selection, entry)
+                                    },
+                                    onClick = {
+                                        if (selection.isNotEmpty()) {
+                                            selection = toggle(selection, entry)
+                                        } else if (entry.isDirectory) {
+                                            currentDir = entry.file
+                                        } else {
+                                            dialogEntry = entry
+                                            dialog = "info"
+                                        }
+                                    },
+                                    onLongClick = {
+                                        selection = selection + entry.file.absolutePath
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    when (dialog) {
+        "new-folder", "new-file" -> {
+            val isFolder = dialog == "new-folder"
+            NameDialog(
+                title = if (isFolder) "New folder" else "New file",
+                value = dialogText,
+                onValueChange = { dialogText = it },
+                onDismiss = { dialog = null },
+                onConfirm = {
+                    val name = dialogText.trim()
+                    dialog = null
+                    if (name.isNotEmpty()) {
+                        runOperation(
+                            {
+                                if (isFolder) {
+                                    FileRepository.createFolder(currentDir, name)
+                                } else {
+                                    FileRepository.createFile(currentDir, name)
+                                }
+                            },
+                            if (isFolder) "Folder created" else "File created"
+                        )
+                    }
+                }
+            )
+        }
+        "rename" -> {
+            NameDialog(
+                title = "Rename",
+                value = dialogText,
+                onValueChange = { dialogText = it },
+                onDismiss = { dialog = null },
+                onConfirm = {
+                    val entry = dialogEntry
+                    val name = dialogText.trim()
+                    dialog = null
+                    selection = emptySet()
+                    if (entry != null && name.isNotEmpty()) {
+                        runOperation({ FileRepository.rename(entry, name) }, "Renamed")
+                    }
+                }
+            )
+        }
+        "delete" -> {
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text("Delete ${selectedEntries.size} item(s)?") },
+                text = { Text("This cannot be undone.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val targets = selectedEntries
+                        dialog = null
+                        selection = emptySet()
+                        runOperation({ FileRepository.delete(targets) }, "Deleted")
+                    }) { Text("Delete") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { dialog = null }) { Text("Cancel") }
+                }
+            )
+        }
+        "info" -> {
+            val entry = dialogEntry
+            if (entry != null) {
+                var folderSize by remember(entry.file.absolutePath) {
+                    mutableStateOf<Long?>(null)
+                }
+                LaunchedEffect(entry.file.absolutePath) {
+                    if (entry.isDirectory) {
+                        folderSize = withContext(Dispatchers.IO) {
+                            FileRepository.folderSize(entry.file)
+                        }
+                    }
+                }
+                AlertDialog(
+                    onDismissRequest = { dialog = null },
+                    title = { Text(entry.name) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(entry.file.absolutePath)
+                            Text(
+                                "Size: " + formatSize(
+                                    if (entry.isDirectory) {
+                                        folderSize ?: -1L
+                                    } else {
+                                        entry.size
+                                    }
+                                )
+                            )
+                            Text("Modified: ${formatDate(entry.modified)}")
+                            Text(
+                                "Type: " + if (entry.isDirectory) {
+                                    "Folder"
+                                } else {
+                                    entry.extension.ifBlank { "File" }
+                                }
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { dialog = null }) { Text("Close") }
+                    }
+                )
+            }
+        }
+    }
+}
+
+private fun toggle(selection: Set<String>, entry: FileEntry): Set<String> {
+    val path = entry.file.absolutePath
+    return if (path in selection) selection - path else selection + path
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EntryRow(
+    entry: FileEntry,
+    compact: Boolean,
+    selected: Boolean,
+    showPath: Boolean,
+    onIconClick: () -> Unit,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    Color.Transparent
+                }
+            )
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clickable { onIconClick() },
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = "Selected",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            } else if (entry.isDirectory) {
+                Icon(
+                    Icons.Filled.Folder,
+                    contentDescription = null,
+                    tint = Color(0xFFEF6C00),
+                    modifier = Modifier.size(32.dp)
+                )
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        Icons.Filled.Description,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    if (entry.extension.isNotEmpty()) {
+                        Text(
+                            entry.extension.take(5),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                entry.name,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (!compact) {
+                Text(
+                    when {
+                        showPath -> entry.file.parent ?: ""
+                        entry.isDirectory -> when (entry.childCount) {
+                            null -> "Folder"
+                            0 -> "Empty"
+                            1 -> "1 item"
+                            else -> "${entry.childCount} items"
+                        }
+                        else -> formatSize(entry.size)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (!compact) {
+            Text(
+                formatDate(entry.modified),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EntryGridCell(
+    entry: FileEntry,
+    selected: Boolean,
+    onIconClick: () -> Unit,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    Color.Transparent
+                }
+            )
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clickable { onIconClick() },
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(Icons.Filled.Check, contentDescription = "Selected")
+            } else if (entry.isDirectory) {
+                Icon(
+                    Icons.Filled.Folder,
+                    contentDescription = null,
+                    tint = Color(0xFFEF6C00),
+                    modifier = Modifier.size(44.dp)
+                )
+            } else {
+                Icon(
+                    Icons.Filled.Description,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(40.dp)
+                )
+            }
+        }
+        Text(
+            entry.name,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ParentRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Up",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Text("..", style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun SafRow(name: String, isDirectory: Boolean, size: Long, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            if (isDirectory) Icons.Filled.Folder else Icons.Filled.Description,
+            contentDescription = null,
+            tint = if (isDirectory) {
+                Color(0xFFEF6C00)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.size(32.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!isDirectory) {
+                Text(
+                    formatSize(size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NameDialog(
+    title: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = value.isNotBlank()) {
+                Text("OK")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
