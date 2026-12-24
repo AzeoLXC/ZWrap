@@ -860,87 +860,189 @@ fun ZWrapApp(
                                 }
                                 Box {
                                     IconButton(onClick = { showViewMenu = true }) {
-                                        Icon(Icons.Filled.List, contentDescription = "View and sort")
+                                        Icon(SortVector, contentDescription = "View and sort")
                                     }
                                     DropdownMenu(
                                         expanded = showViewMenu,
-                                        onDismissRequest = { showViewMenu = false }
+                                        onDismissRequest = { showViewMenu = false },
+                                        containerColor = MaterialTheme.colorScheme
+                                            .surfaceContainerHigh,
+                                        shape = RoundedCornerShape(20.dp)
                                     ) {
-                                        ViewMode.entries.forEach { mode ->
-                                            DropdownMenuItem(
-                                                text = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                                                leadingIcon = {
-                                                    if (viewMode == mode) {
-                                                        Icon(Icons.Filled.Check, contentDescription = null)
+                                        Column(
+                                            modifier = Modifier
+                                                .width(300.dp)
+                                                .padding(16.dp)
+                                        ) {
+                                            MenuSectionLabel("VIEW MODE")
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .border(
+                                                        1.dp,
+                                                        MaterialTheme.colorScheme
+                                                            .surfaceContainerHighest,
+                                                        RoundedCornerShape(12.dp)
+                                                    )
+                                            ) {
+                                                ViewMode.entries.forEach { mode ->
+                                                    val active = viewMode == mode
+                                                    Row(
+                                                        verticalAlignment =
+                                                            Alignment.CenterVertically,
+                                                        horizontalArrangement =
+                                                            Arrangement.Center,
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .background(
+                                                                if (active) {
+                                                                    MaterialTheme.colorScheme
+                                                                        .primaryContainer
+                                                                } else {
+                                                                    Color.Transparent
+                                                                }
+                                                            )
+                                                            .clickable {
+                                                                viewMode = mode
+                                                                prefs.viewMode = mode
+                                                            }
+                                                            .padding(vertical = 9.dp)
+                                                    ) {
+                                                        if (active) {
+                                                            Icon(
+                                                                Icons.Filled.Check,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(15.dp)
+                                                            )
+                                                            Spacer(Modifier.width(4.dp))
+                                                        }
+                                                        Icon(
+                                                            when (mode) {
+                                                                ViewMode.DETAILED -> Icons.Filled.List
+                                                                ViewMode.COMPACT -> SortVector
+                                                                ViewMode.GRID -> GridVector
+                                                            },
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                        Spacer(Modifier.width(5.dp))
+                                                        Text(
+                                                            mode.name.lowercase()
+                                                                .replaceFirstChar {
+                                                                    it.uppercase()
+                                                                },
+                                                            fontSize = 13.sp
+                                                        )
                                                     }
-                                                },
-                                                onClick = {
-                                                    viewMode = mode
-                                                    prefs.viewMode = mode
-                                                    showViewMenu = false
                                                 }
-                                            )
-                                        }
-                                        HorizontalDivider()
-                                        DropdownMenuItem(
-                                            text = { Text(if (showHidden) "Hide hidden files" else "Show hidden files") },
-                                            onClick = {
-                                                showHidden = !showHidden
-                                                prefs.showHidden = showHidden
-                                                showViewMenu = false
                                             }
-                                        )
-                                        HorizontalDivider()
-                                        SortMode.entries.forEach { mode ->
-                                            DropdownMenuItem(
-                                                text = { Text("Sort by ${mode.name.lowercase()}") },
-                                                leadingIcon = {
+                                            MenuSectionLabel("PREFERENCES")
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Icon(
+                                                    EyeVector,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(Modifier.width(12.dp))
+                                                Text(
+                                                    "Show hidden files",
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Switch(
+                                                    checked = showHidden,
+                                                    onCheckedChange = {
+                                                        showHidden = it
+                                                        prefs.showHidden = it
+                                                    }
+                                                )
+                                            }
+                                            MenuSectionLabel("SORT BY")
+                                            SortMode.entries.forEach { mode ->
+                                                Row(
+                                                    verticalAlignment =
+                                                        Alignment.CenterVertically,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .clickable {
+                                                            sortMode = mode
+                                                            prefs.sortMode = mode
+                                                        }
+                                                        .padding(vertical = 9.dp)
+                                                ) {
                                                     if (sortMode == mode) {
-                                                        Icon(Icons.Filled.Check, contentDescription = null)
+                                                        Icon(
+                                                            Icons.Filled.Check,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme
+                                                                .primary,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    } else {
+                                                        Spacer(Modifier.width(18.dp))
                                                     }
-                                                },
-                                                onClick = {
-                                                    sortMode = mode
-                                                    prefs.sortMode = mode
-                                                    showViewMenu = false
+                                                    Spacer(Modifier.width(10.dp))
+                                                    Icon(
+                                                        when (mode) {
+                                                            SortMode.NAME -> SortVector
+                                                            SortMode.SIZE -> StorageVector
+                                                            SortMode.DATE -> RefreshVector
+                                                            SortMode.TYPE -> DocumentVector
+                                                        },
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(19.dp)
+                                                    )
+                                                    Spacer(Modifier.width(12.dp))
+                                                    Text(
+                                                        "Sort by ${mode.name.lowercase()}"
+                                                    )
                                                 }
-                                            )
-                                        }
-                                        DropdownMenuItem(
-                                            text = { Text(if (sortDescending) "Ascending" else "Descending") },
-                                            onClick = {
-                                                sortDescending = !sortDescending
-                                                prefs.sortDescending = sortDescending
-                                                showViewMenu = false
                                             }
-                                        )
-                                        HorizontalDivider()
-                                        run {
-                                        DropdownMenuItem(
-                                            text = { Text("Bookmark this folder") },
-                                            onClick = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Icon(
+                                                    SortVector,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(Modifier.width(12.dp))
+                                                Text(
+                                                    "Descending order",
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Switch(
+                                                    checked = sortDescending,
+                                                    onCheckedChange = {
+                                                        sortDescending = it
+                                                        prefs.sortDescending = it
+                                                    }
+                                                )
+                                            }
+                                            MenuSectionLabel("ACTIONS")
+                                            MenuActionRow(BookmarkVector, "Bookmark folder") {
                                                 if (currentDir.absolutePath !in bookmarks) {
-                                                    bookmarks = bookmarks + currentDir.absolutePath
+                                                    bookmarks =
+                                                        bookmarks + currentDir.absolutePath
                                                     prefs.bookmarks = bookmarks
                                                 }
                                                 showViewMenu = false
                                             }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Select all") },
-                                            onClick = {
-                                                selection = entries.map { it.file.absolutePath }.toSet()
+                                            MenuActionRow(SelectVector, "Select all") {
+                                                selection = entries
+                                                    .map { it.file.absolutePath }.toSet()
                                                 showViewMenu = false
                                             }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Refresh") },
-                                            onClick = {
+                                            MenuActionRow(RefreshVector, "Refresh") {
                                                 refreshVolumes()
                                                 scope.launch { loadEntries() }
                                                 showViewMenu = false
                                             }
-                                        )
                                         }
                                     }
                                 }
@@ -2267,6 +2369,34 @@ private fun toggle(selection: Set<String>, entry: FileEntry): Set<String> {
     return if (path in selection) selection - path else selection + path
 }
 
+
+
+@Composable
+private fun MenuSectionLabel(text: String) {
+    Text(
+        text,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
+private fun MenuActionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .padding(vertical = 10.dp)
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(label)
+    }
+}
 
 @Composable
 private fun DrawerSectionLabel(text: String) {
