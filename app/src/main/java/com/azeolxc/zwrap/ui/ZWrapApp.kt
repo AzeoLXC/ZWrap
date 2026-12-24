@@ -67,6 +67,7 @@ import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
@@ -86,6 +87,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -581,12 +584,18 @@ fun ZWrapApp() {
                         navigationIcon = {
                             IconButton(onClick = {
                                 val parent = currentDir.parentFile
-                                if (safTree == null && parent != null &&
-                                    volumes.none { it.path == currentDir.absolutePath }
-                                ) {
-                                    currentDir = parent
-                                } else {
-                                    scope.launch { drawerState.open() }
+                                when {
+                                    archiveFile != null -> archiveFile = null
+                                    selection.isNotEmpty() -> selection = emptySet()
+                                    searchQuery != null -> searchQuery = null
+                                    safStack.isNotEmpty() ->
+                                        safStack = safStack.dropLast(1)
+                                    safTree != null -> safTree = null
+                                    parent != null &&
+                                        volumes.none {
+                                            it.path == currentDir.absolutePath
+                                        } -> currentDir = parent
+                                    else -> scope.launch { drawerState.open() }
                                 }
                             }) {
                                 Icon(
@@ -596,7 +605,42 @@ fun ZWrapApp() {
                             }
                         },
                         title = {
-                            if (selection.isNotEmpty()) {
+                            if (searchQuery != null) {
+                                val focusRequester = remember { FocusRequester() }
+                                LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                                OutlinedTextField(
+                                    value = searchQuery ?: "",
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = {
+                                        Text(
+                                            "Search in this folder and below",
+                                            color = Color(0xFF8E97B0),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        IconButton(onClick = { searchQuery = null }) {
+                                            Icon(
+                                                Icons.Filled.Close,
+                                                contentDescription = "Close search",
+                                                tint = Color.White
+                                            )
+                                        }
+                                    },
+                                    singleLine = true,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        focusedBorderColor = Color(0xFF8B96D9),
+                                        unfocusedBorderColor = Color(0xFF465273),
+                                        cursorColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(focusRequester)
+                                )
+                            } else if (selection.isNotEmpty()) {
                                 Text("${selection.size} selected")
                             } else if (safTree != null) {
                                 Text(safStack.lastOrNull()?.second ?: "SAF folder")
@@ -640,10 +684,13 @@ fun ZWrapApp() {
                                     Icon(Icons.Filled.Close, contentDescription = "Clear selection")
                                 }
                             } else {
-                                IconButton(onClick = {
-                                    searchQuery = if (searchQuery == null) "" else null
-                                }) {
-                                    Icon(Icons.Filled.Search, contentDescription = "Search")
+                                if (searchQuery == null) {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(
+                                            Icons.Filled.Search,
+                                            contentDescription = "Search"
+                                        )
+                                    }
                                 }
                                 Box {
                                     IconButton(onClick = { showViewMenu = true }) {
@@ -836,15 +883,6 @@ fun ZWrapApp() {
                         }
                     )
                     if (searchQuery != null) {
-                        OutlinedTextField(
-                            value = searchQuery ?: "",
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text("Search in this folder and below") },
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
