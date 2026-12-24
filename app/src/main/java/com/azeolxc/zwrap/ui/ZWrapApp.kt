@@ -671,7 +671,7 @@ fun ZWrapApp(
                 Column {
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color(0xFF252D42),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             titleContentColor = Color.White,
                             navigationIconContentColor = Color.White,
                             actionIconContentColor = Color.White
@@ -707,21 +707,30 @@ fun ZWrapApp(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(40.dp)
+                                        .height(44.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                                         .border(
                                             1.dp,
-                                            Color(0xFF8B96D9),
-                                            RoundedCornerShape(8.dp)
+                                            MaterialTheme.colorScheme.primary,
+                                            CircleShape
                                         )
                                         .padding(start = 12.dp)
                                 ) {
+                                    Icon(
+                                        Icons.Filled.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
                                     Box(
                                         contentAlignment = Alignment.CenterStart,
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         if (searchQuery.isNullOrEmpty()) {
                                             Text(
-                                                "Search in this folder and below",
+                                                "Search in this folder...",
                                                 color = Color(0xFF8E97B0),
                                                 fontSize = 15.sp,
                                                 maxLines = 1,
@@ -758,36 +767,80 @@ fun ZWrapApp(
                             } else if (safTree != null) {
                                 Text(safStack.lastOrNull()?.second ?: "SAF folder")
                             } else {
-                                Column(
+                                val segments = currentDir.absolutePath
+                                    .split('/')
+                                    .filter { it.isNotEmpty() }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
-                                            scope.launch { drawerState.open() }
-                                        }
-                                ) {
-                                    Text(
-                                        currentDir.name.ifBlank {
-                                            currentDir.absolutePath
-                                        },
-                                        fontSize = 20.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            currentDir.parent ?: "",
-                                            fontSize = 14.sp,
-                                            color = Color(0xFFB9C0D4),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
+                                        .clip(CircleShape)
+                                        .background(
+                                            MaterialTheme.colorScheme.surfaceContainerHighest
                                         )
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                ) {
+                                    Icon(
+                                        StorageVector,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    if (segments.isEmpty()) {
                                         Text(
-                                            "\u25BE",
-                                            fontSize = 14.sp,
-                                            color = Color(0xFFB9C0D4)
+                                            "Root",
+                                            fontSize = 15.sp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.clickable {
+                                                scope.launch { drawerState.open() }
+                                            }
                                         )
                                     }
+                                    segments.forEachIndexed { index, segment ->
+                                        if (index > 0) {
+                                            Text(
+                                                "  >  ",
+                                                fontSize = 14.sp,
+                                                color = MaterialTheme.colorScheme
+                                                    .onSurfaceVariant
+                                            )
+                                        }
+                                        val label = if (index == 0 && segment == "storage") {
+                                            "Storage"
+                                        } else {
+                                            segment
+                                        }
+                                        Text(
+                                            label,
+                                            fontSize = 15.sp,
+                                            fontWeight = if (index == segments.lastIndex) {
+                                                FontWeight.SemiBold
+                                            } else {
+                                                FontWeight.Normal
+                                            },
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            modifier = Modifier.clickable {
+                                                val target = "/" + segments
+                                                    .take(index + 1)
+                                                    .joinToString("/")
+                                                if (File(target).isDirectory) {
+                                                    currentDir = File(target)
+                                                }
+                                            }
+                                        )
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        "\u25BE",
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.clickable {
+                                            scope.launch { drawerState.open() }
+                                        }
+                                    )
                                 }
                             }
                         },
@@ -995,6 +1048,50 @@ fun ZWrapApp(
                             }
                         }
                     )
+                    if (searchQuery == null && selection.isEmpty() &&
+                        safTree == null && archiveFile == null && currentVolume != null
+                    ) {
+                        val freePercent = if (currentVolume.totalBytes > 0) {
+                            (currentVolume.freeBytes * 100 / currentVolume.totalBytes).toInt()
+                        } else {
+                            0
+                        }
+                        val usedFraction = if (currentVolume.totalBytes > 0) {
+                            (currentVolume.totalBytes - currentVolume.freeBytes)
+                                .toFloat() / currentVolume.totalBytes.toFloat()
+                        } else {
+                            0f
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                "${entries.size} items \u2022 " +
+                                    "${formatSize(currentVolume.freeBytes)} free of " +
+                                    "${formatSize(currentVolume.totalBytes)} " +
+                                    "($freePercent% free)",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            LinearProgressIndicator(
+                                progress = { usedFraction },
+                                modifier = Modifier
+                                    .width(72.dp)
+                                    .height(4.dp)
+                                    .clip(CircleShape),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                        }
+                    }
                     if (searchQuery != null) {
                         Row(
                             modifier = Modifier
