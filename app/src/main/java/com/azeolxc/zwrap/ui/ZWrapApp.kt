@@ -2614,10 +2614,10 @@ private val SortVector get() = lineIcon("Sort") {
     moveTo(14f, 17f); horizontalLineTo(16f)
 }
 private val RefreshVector get() = lineIcon("Refresh") {
-    moveTo(21f, 4f); verticalLineTo(9f); horizontalLineTo(16f)
-    moveTo(3f, 20f); verticalLineTo(15f); horizontalLineTo(8f)
-    moveTo(5f, 9f); arcTo(8f, 8f, 0f, false, true, 21f, 9f)
-    moveTo(19f, 15f); arcTo(8f, 8f, 0f, false, true, 3f, 15f)
+    moveTo(20.5f, 4.5f); verticalLineTo(9.5f); horizontalLineTo(15.5f)
+    moveTo(18.4f, 14.8f)
+    arcTo(7.7f, 7.7f, 0f, true, true, 16.7f, 7f)
+    lineTo(20.5f, 9.5f)
 }
 private val CalendarVector get() = lineIcon("Calendar") {
     moveTo(4f, 6f); horizontalLineTo(20f); verticalLineTo(20f)
