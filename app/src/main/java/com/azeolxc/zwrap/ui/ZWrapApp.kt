@@ -1096,21 +1096,34 @@ fun ZWrapApp(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            listOf(
-                                "Folder", "APK", "Archive", "Audio",
-                                "Document", "Image", "Video"
-                            ).forEach { label ->
+                            val filters = listOf(
+                                Triple<String?, String, ImageVector>(null, "All", GridVector),
+                                Triple("Folder", "Folders", FolderVector),
+                                Triple("APK", "APKs", AndroidVector),
+                                Triple("Archive", "Archives", ArchiveVector),
+                                Triple("Audio", "Audio", MusicVector),
+                                Triple("Document", "Documents", DocumentVector),
+                                Triple("Image", "Images", ImageVectorIcon),
+                                Triple("Video", "Video", MovieVector)
+                            )
+                            filters.forEach { (value, label, icon) ->
                                 FilterChip(
-                                    selected = searchFilter == label,
-                                    onClick = {
-                                        searchFilter =
-                                            if (searchFilter == label) null else label
+                                    selected = searchFilter == value,
+                                    onClick = { searchFilter = value },
+                                    leadingIcon = {
+                                        Icon(
+                                            icon,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
                                     },
-                                    label = { Text(label) }
+                                    label = { Text(label) },
+                                    shape = RoundedCornerShape(10.dp)
                                 )
                             }
                         }
