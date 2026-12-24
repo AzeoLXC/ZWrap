@@ -209,8 +209,9 @@ object ArchiveEngine {
     }
 
     /**
-     * gzip/bzip2/xz/zstd compress a single stream, so several files or a
-     * folder go through a temporary tar first and land as name.tar.<ext>.
+     * gzip/bzip2/xz/zstd compress a single stream, so the selection goes
+     * through a temporary tar first and lands as name.tar.<ext>, matching
+     * how archive managers present these formats.
      */
     private fun createStream(
         sources: List<File>,
@@ -231,30 +232,6 @@ object ArchiveEngine {
             return Result.failure(
                 IllegalStateException("zstd does not support split volumes")
             )
-        }
-        val singleFile = sources.size == 1 && sources.first().isFile
-        if (singleFile) {
-            val result = if (format == "zstd") {
-                SevenZip.compressZstd(sources.first(), output, level)
-            } else {
-                runCreate(
-                    sources, output, format, streamLevel, null,
-                    false, splitMegabytes, deleteSources
-                )
-            }
-            if (format == "zstd" && result.isSuccess && deleteSources) {
-                sources.first().delete()
-            }
-            return if (result.isSuccess) {
-                Result.success(output)
-            } else {
-                Result.failure(
-                    IllegalStateException(
-                        result.output.lineSequence().lastOrNull { it.isNotBlank() }
-                            ?: "Archive creation failed"
-                    )
-                )
-            }
         }
         val parent = output.parentFile ?: File(".")
         val base = output.name.substringBeforeLast('.')
