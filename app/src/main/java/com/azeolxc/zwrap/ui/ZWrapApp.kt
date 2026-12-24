@@ -14,6 +14,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -441,7 +443,7 @@ fun ZWrapApp() {
                             Column {
                                 Text(volume.label)
                                 Text(
-                                    "${volume.path} · ${formatSize(volume.freeBytes)} free",
+                                    volume.path,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -608,38 +610,53 @@ fun ZWrapApp() {
                             if (searchQuery != null) {
                                 val focusRequester = remember { FocusRequester() }
                                 LaunchedEffect(Unit) { focusRequester.requestFocus() }
-                                OutlinedTextField(
-                                    value = searchQuery ?: "",
-                                    onValueChange = { searchQuery = it },
-                                    placeholder = {
-                                        Text(
-                                            "Search in this folder and below",
-                                            color = Color(0xFF8E97B0),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    trailingIcon = {
-                                        IconButton(onClick = { searchQuery = null }) {
-                                            Icon(
-                                                Icons.Filled.Close,
-                                                contentDescription = "Close search",
-                                                tint = Color.White
-                                            )
-                                        }
-                                    },
-                                    singleLine = true,
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedTextColor = Color.White,
-                                        unfocusedTextColor = Color.White,
-                                        focusedBorderColor = Color(0xFF8B96D9),
-                                        unfocusedBorderColor = Color(0xFF465273),
-                                        cursorColor = Color.White
-                                    ),
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .focusRequester(focusRequester)
-                                )
+                                        .height(40.dp)
+                                        .border(
+                                            1.dp,
+                                            Color(0xFF8B96D9),
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .padding(start = 12.dp)
+                                ) {
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        if (searchQuery.isNullOrEmpty()) {
+                                            Text(
+                                                "Search in this folder and below",
+                                                color = Color(0xFF8E97B0),
+                                                fontSize = 15.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = searchQuery ?: "",
+                                            onValueChange = { searchQuery = it },
+                                            singleLine = true,
+                                            textStyle = androidx.compose.ui.text.TextStyle(
+                                                color = Color.White,
+                                                fontSize = 15.sp
+                                            ),
+                                            cursorBrush = androidx.compose.ui.graphics.SolidColor(
+                                                Color.White
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .focusRequester(focusRequester)
+                                        )
+                                    }
+                                    IconButton(onClick = { searchQuery = null }) {
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = "Close search",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
                             } else if (selection.isNotEmpty()) {
                                 Text("${selection.size} selected")
                             } else if (safTree != null) {
