@@ -665,9 +665,9 @@ fun ZWrapApp() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .horizontalScroll(rememberScrollState())
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.Start,
-                                modifier = Modifier.horizontalScroll(rememberScrollState())
+                            horizontalArrangement = Arrangement.Start
                         ) {
                             if (selectedEntries.size == 1 &&
                                 isArchive(selectedEntries.first().file)
