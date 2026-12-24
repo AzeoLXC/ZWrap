@@ -26,7 +26,16 @@ data class StorageVolumeInfo(
 fun dedupeVolumes(volumes: List<StorageVolumeInfo>): List<StorageVolumeInfo> {
     val seen = mutableSetOf<String>()
     return volumes.filter { volume ->
-        val key = volume.path.trimEnd('/').ifEmpty { "/" }
+        // The same removable volume can surface under both
+        // /storage/<uuid> and /mnt/media_rw/<uuid>; key removable
+        // volumes by their uuid segment so they list once, while
+        // different uuids (SD card vs USB drive) always both list.
+        val trimmed = volume.path.trimEnd('/')
+        val key = if (volume.isRemovable) {
+            "removable:" + trimmed.substringAfterLast('/')
+        } else {
+            trimmed.ifEmpty { "/" }
+        }
         seen.add(key)
     }
 }
@@ -66,8 +75,13 @@ fun listStorageVolumes(context: Context): List<StorageVolumeInfo> {
         if (rootPath == primaryRoot.absolutePath) continue
         val root = File(rootPath)
         val volume = runCatching { storageManager.getStorageVolume(root) }.getOrNull()
-        val label = volume?.getDescription(context)?.takeIf { it.isNotBlank() }
-            ?: root.name.ifBlank { rootPath }
+        val description = volume?.getDescription(context)?.takeIf { it.isNotBlank() }
+        val label = when {
+            description != null && !description.matches(Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")) ->
+                description
+            rootPath.startsWith("/mnt/media_rw/") -> "USB drive"
+            else -> "SD card"
+        }
         volumes += volumeInfo(
             label = label,
             root = root,
