@@ -184,7 +184,7 @@ jobs:
 
           ${subject}"
           # Everything ships as one media group with the caption on the
-          # first file. Stripped APKs keep the whole group far under the
+          # last file so the text renders below the album. Stripped APKs keep the whole group far under the
           # 50 MB Telegram bot upload limit.
           send_group() {
             local caption_text="$1"
@@ -192,10 +192,11 @@ jobs:
             local media='[]'
             local args=()
             local index=0
+            local last_index=$(($# - 1))
             local apk item
             for apk in "$@"; do
-              if [[ "$index" == "0" && -n "$caption_text" ]]; then
-                item="$(python3 -c 'import json,sys; print(json.dumps({"type":"document","media":"attach://file0","caption":sys.argv[1]}))' "$caption_text")"
+              if [[ "$index" == "$last_index" && -n "$caption_text" ]]; then
+                item="$(python3 -c 'import json,sys; print(json.dumps({"type":"document","media":"attach://file"+sys.argv[2],"caption":sys.argv[1]}))' "$caption_text" "$index")"
               else
                 item="{\"type\":\"document\",\"media\":\"attach://file${index}\"}"
               fi
