@@ -15,11 +15,9 @@ class ArchiveTest {
     @Test
     fun parsesTechnicalListing() {
         val output = """
-            Listing archive: /tmp/a.7z
-            ----------
             Path = folder
             Size = 0
-            Folder = +
+            Directory = +
             Modified = 2026-12-24 12:00:00
 
             Path = folder/hello.txt
