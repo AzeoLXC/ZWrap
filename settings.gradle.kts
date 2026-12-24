@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "ZWrap"
 include(":app")
+include(":engine")
