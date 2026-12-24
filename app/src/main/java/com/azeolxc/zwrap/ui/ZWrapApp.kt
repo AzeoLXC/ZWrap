@@ -1878,19 +1878,198 @@ fun ZWrapApp(
         "about" -> {
             AlertDialog(
                 onDismissRequest = { dialog = null },
-                title = { Text("ZWrap") },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(28.dp),
+                title = null,
                 text = {
-                    Text(
-                        "Archive manager and file browser. Create and " +
-                            "extract 7z, zip, tar, rar and more, fully offline.\n\n" +
-                            "Author: AzeoLXC\nVersion: " +
-                            com.azeolxc.zwrap.BuildConfig.VERSION_NAME +
-                            "\nVersion code: " +
-                            com.azeolxc.zwrap.BuildConfig.VERSION_CODE
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(
+                            painter = painterResource(R.mipmap.ic_launcher),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "ZWrap",
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            "Archive Manager & File Explorer",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "A fast, modern, fully offline archive manager " +
+                                "and file browser. Easily create and extract " +
+                                "7z, zip, tar, rar, and more.",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Author",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text("AzeoLXC", fontWeight = FontWeight.SemiBold)
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Version",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    com.azeolxc.zwrap.BuildConfig.VERSION_NAME +
+                                        " (Build " +
+                                        com.azeolxc.zwrap.BuildConfig.VERSION_CODE + ")",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "License",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text("Open Source", fontWeight = FontWeight.SemiBold)
+                            }
+                            Text(
+                                "GPL-3.0",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                )
+                                .clickable {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse(
+                                                    "https://github.com/AzeoLXC/ZWrap"
+                                                )
+                                            )
+                                        )
+                                    }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                ExternalVector,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("GitHub Repository", fontSize = 13.sp)
+                        }
+                    }
                 },
                 confirmButton = {
-                    TextButton(onClick = { dialog = null }) { Text("OK") }
+                    Button(
+                        onClick = { dialog = null },
+                        shape = CircleShape
+                    ) { Text("OK") }
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://github.com/AzeoLXC/ZWrap")
+                                    )
+                                )
+                            }
+                        },
+                        shape = CircleShape
+                    ) { Text("GitHub") }
+                }
+            )
+        }
+        "settings" -> {
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(24.dp),
+                title = { Text("Settings") },
+                text = {
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(MoonVector, contentDescription = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text("Dark theme", modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = darkTheme,
+                                onCheckedChange = { onDarkThemeChange(it) }
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(EyeVector, contentDescription = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text("Show hidden files", modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = showHidden,
+                                onCheckedChange = {
+                                    showHidden = it
+                                    prefs.showHidden = it
+                                }
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(ShieldVector, contentDescription = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text("Root access", modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = rootEnabled,
+                                onCheckedChange = { toggleRoot() }
+                            )
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
+                        MenuActionRow(InfoVector, "About ZWrap") { dialog = "about" }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { dialog = null }) { Text("Close") }
                 }
             )
         }
