@@ -455,160 +455,213 @@ fun ZWrapApp(
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.widthIn(max = 272.dp)) {
-                Column(modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp)) {
-                    Text(
-                        "ZWrap",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                    Text(
-                        "Version " + com.azeolxc.zwrap.BuildConfig.VERSION_NAME,
-                        fontSize = 12.sp,
-                        color = Color(0xFF8E97B0)
-                    )
-                }
-                Text(
-                    "STORAGE",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF8E97B0),
-                    modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp)
-                )
-                volumes.forEach { volume ->
-                    NavigationDrawerItem(
-                        icon = { Icon(FolderVector, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                        label = {
-                            Column {
-                                Text(volume.label)
-                                Text(
-                                    volume.path,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            ModalDrawerSheet(
+                modifier = Modifier.widthIn(max = 300.dp),
+                drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.mipmap.ic_launcher),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text(
+                                "ZWrap",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                "File & Archive Manager",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                "v" + com.azeolxc.zwrap.BuildConfig.VERSION_NAME,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    DrawerSectionLabel("STORAGE")
+                    volumes.forEach { volume ->
+                        val active = safTree == null &&
+                            (currentDir.absolutePath == volume.path ||
+                                currentDir.absolutePath.startsWith(volume.path + "/"))
+                        val used = (volume.totalBytes - volume.freeBytes).coerceAtLeast(0)
+                        val fraction = if (volume.totalBytes > 0) {
+                            used.toFloat() / volume.totalBytes.toFloat()
+                        } else {
+                            0f
+                        }
+                        val freePercent = if (volume.totalBytes > 0) {
+                            (volume.freeBytes * 100 / volume.totalBytes).toInt()
+                        } else {
+                            0
+                        }
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp, vertical = 3.dp)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (active) {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    } else {
+                                        Color.Transparent
+                                    }
                                 )
-                            }
-                        },
-                        selected = safTree == null &&
-                            currentDir.absolutePath == volume.path,
-                        onClick = { navigateTo(File(volume.path)) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = Color(0xFF2E3A57),
-                            selectedTextColor = Color.White,
-                            selectedIconColor = Color.White
-                        ),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp)
-                    )
-                }
-                if (rootEnabled) {
-                    NavigationDrawerItem(
-                        icon = { Icon(FolderVector, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                        label = {
-                            Column {
-                                Text("Root")
-                                Text(
-                                    "/",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                .clickable { navigateTo(File(volume.path)) }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    if (volume.isRemovable) SdCardVector else PhoneVector,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp)
                                 )
-                            }
-                        },
-                        selected = safTree == null && currentDir.absolutePath == "/",
-                        onClick = { navigateTo(File("/")) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = Color(0xFF2E3A57),
-                            selectedTextColor = Color.White,
-                            selectedIconColor = Color.White
-                        ),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp)
-                    )
-                }
-                Text(
-                    "SHORTCUTS",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF8E97B0),
-                    modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp)
-                )
-                val shortcuts = listOf(
-                    "Download" to Environment.DIRECTORY_DOWNLOADS,
-                    "Documents" to Environment.DIRECTORY_DOCUMENTS,
-                    "DCIM" to Environment.DIRECTORY_DCIM,
-                    "Pictures" to Environment.DIRECTORY_PICTURES,
-                    "Music" to Environment.DIRECTORY_MUSIC,
-                    "Movies" to Environment.DIRECTORY_MOVIES
-                )
-                shortcuts.forEach { (label, type) ->
-                    val dir = File(Environment.getExternalStorageDirectory(), type)
-                    NavigationDrawerItem(
-                        icon = { Icon(FolderVector, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                        label = { Text(label) },
-                        selected = safTree == null && currentDir.absolutePath == dir.absolutePath,
-                        onClick = { navigateTo(dir) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = Color(0xFF2E3A57),
-                            selectedTextColor = Color.White,
-                            selectedIconColor = Color.White
-                        ),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp)
-                    )
-                }
-                if (bookmarks.isNotEmpty()) {
-                    Text(
-                        "BOOKMARKS",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF8E97B0),
-                        modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp)
-                    )
-                    bookmarks.forEach { path ->
-                        NavigationDrawerItem(
-                            icon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                            label = {
+                                Spacer(Modifier.width(14.dp))
                                 Column {
-                                    Text(File(path).name.ifBlank { path })
                                     Text(
-                                        path,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        volume.label,
+                                        fontSize = 16.sp,
+                                        fontWeight = if (active) {
+                                            FontWeight.SemiBold
+                                        } else {
+                                            FontWeight.Normal
+                                        },
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        volume.path,
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                            },
-                            selected = currentDir.absolutePath == path,
-                            onClick = { navigateTo(File(path)) },
-                            shape = RoundedCornerShape(12.dp),
-                        colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = Color(0xFF2E3A57),
-                            selectedTextColor = Color.White,
-                            selectedIconColor = Color.White
-                        ),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp)
+                            }
+                            if (active && volume.totalBytes > 0) {
+                                Spacer(Modifier.height(10.dp))
+                                LinearProgressIndicator(
+                                    progress = { fraction },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .clip(CircleShape),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    trackColor = MaterialTheme.colorScheme.surfaceContainer
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "${formatSize(used)} / ${formatSize(volume.totalBytes)}" +
+                                        " used ($freePercent% free)",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    if (rootEnabled) {
+                        DrawerRow(
+                            icon = TerminalVector,
+                            label = "Root",
+                            sublabel = "/",
+                            selected = safTree == null && currentDir.absolutePath == "/"
+                        ) { navigateTo(File("/")) }
+                    }
+                    DrawerSectionLabel("SHORTCUTS")
+                    val shortcuts = listOf(
+                        Triple("Download", Environment.DIRECTORY_DOWNLOADS, DownloadVector),
+                        Triple("Documents", Environment.DIRECTORY_DOCUMENTS, DocumentVector),
+                        Triple("DCIM", Environment.DIRECTORY_DCIM, CameraVector),
+                        Triple("Pictures", Environment.DIRECTORY_PICTURES, ImageVectorIcon),
+                        Triple("Music", Environment.DIRECTORY_MUSIC, MusicVector),
+                        Triple("Movies", Environment.DIRECTORY_MOVIES, MovieVector)
+                    )
+                    shortcuts.forEach { (label, type, icon) ->
+                        val dir = File(Environment.getExternalStorageDirectory(), type)
+                        DrawerRow(
+                            icon = icon,
+                            label = label,
+                            selected = safTree == null &&
+                                currentDir.absolutePath == dir.absolutePath
+                        ) { navigateTo(dir) }
+                    }
+                    if (bookmarks.isNotEmpty()) {
+                        DrawerSectionLabel("BOOKMARKS")
+                        bookmarks.forEach { path ->
+                            DrawerRow(
+                                icon = BookmarkVector,
+                                label = File(path).name.ifBlank { path },
+                                sublabel = path,
+                                selected = currentDir.absolutePath == path
+                            ) { navigateTo(File(path)) }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    DrawerRow(
+                        icon = ExternalVector,
+                        label = "Open folder with SAF",
+                        selected = safTree != null
+                    ) {
+                        scope.launch { drawerState.close() }
+                        safLauncher.launch(null)
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                scope.launch { drawerState.close() }
+                                dialog = "settings"
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Icon(
+                            GearVector,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            "Settings",
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            MoonVector,
+                            contentDescription = "Dark theme",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Switch(
+                            checked = darkTheme,
+                            onCheckedChange = { onDarkThemeChange(it) }
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                NavigationDrawerItem(
-                    icon = { Icon(FolderVector, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                    label = { Text("Open folder with SAF", fontSize = 15.sp) },
-                    selected = safTree != null,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        safLauncher.launch(null)
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                        colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = Color(0xFF2E3A57),
-                            selectedTextColor = Color.White,
-                            selectedIconColor = Color.White
-                        ),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp)
-                )
-                Spacer(Modifier.height(16.dp))
             }
         }
     ) {
@@ -2102,6 +2155,70 @@ private val FileVector: ImageVector
 private fun toggle(selection: Set<String>, entry: FileEntry): Set<String> {
     val path = entry.file.absolutePath
     return if (path in selection) selection - path else selection + path
+}
+
+
+@Composable
+private fun DrawerSectionLabel(text: String) {
+    Text(
+        text,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
+private fun DrawerRow(
+    icon: ImageVector,
+    label: String,
+    sublabel: String? = null,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                } else {
+                    Color.Transparent
+                }
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 11.dp)
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(
+                label,
+                fontSize = 16.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (sublabel != null) {
+                Text(
+                    sublabel,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
