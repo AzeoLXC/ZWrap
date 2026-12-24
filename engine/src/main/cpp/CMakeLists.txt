@@ -52,7 +52,10 @@ target_compile_definitions(zwrap_engine PRIVATE
 )
 
 target_compile_options(zwrap_engine PRIVATE
-    -O2
+    -Os
+    -g0
+    -ffunction-sections
+    -fdata-sections
     -fvisibility=hidden
     -Wno-unused-parameter
     -Wno-unused-variable
@@ -61,6 +64,8 @@ target_compile_options(zwrap_engine PRIVATE
 
 # 16 KB page size alignment for current and future Android devices.
 target_link_options(zwrap_engine PRIVATE
+    -Wl,--gc-sections
+    -Wl,--strip-all
     -Wl,-z,max-page-size=16384
     -Wl,-z,common-page-size=16384
 )
