@@ -1372,7 +1372,9 @@ fun ZWrapApp() {
                         "Archive manager and file browser. Create and " +
                             "extract 7z, zip, tar, rar and more, fully offline.\n\n" +
                             "Author: AzeoLXC\nVersion: " +
-                            com.azeolxc.zwrap.BuildConfig.VERSION_NAME
+                            com.azeolxc.zwrap.BuildConfig.VERSION_NAME +
+                            "\nVersion code: " +
+                            com.azeolxc.zwrap.BuildConfig.VERSION_CODE
                     )
                 },
                 confirmButton = {
