@@ -410,17 +410,30 @@ fun ZWrapApp() {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.widthIn(max = 300.dp)) {
+            ModalDrawerSheet(modifier = Modifier.widthIn(max = 272.dp)) {
+                Column(modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp)) {
+                    Text(
+                        "ZWrap",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        "Version " + com.azeolxc.zwrap.BuildConfig.VERSION_NAME,
+                        fontSize = 12.sp,
+                        color = Color(0xFF8E97B0)
+                    )
+                }
                 Text(
-                    "ZWrap",
-                    style = MaterialTheme.typography.titleLarge,
+                    "STORAGE",
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(16.dp)
+                    color = Color(0xFF8E97B0),
+                    modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp)
                 )
-                HorizontalDivider()
                 volumes.forEach { volume ->
                     NavigationDrawerItem(
-                        icon = { Icon(FolderVector, contentDescription = null) },
+                        icon = { Icon(FolderVector, contentDescription = null, modifier = Modifier.size(20.dp)) },
                         label = {
                             Column {
                                 Text(volume.label)
@@ -434,18 +447,18 @@ fun ZWrapApp() {
                         selected = safTree == null &&
                             currentDir.absolutePath == volume.path,
                         onClick = { navigateTo(File(volume.path)) },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = Color(0xFF3A4566),
+                            selectedContainerColor = Color(0xFF2E3A57),
                             selectedTextColor = Color.White,
                             selectedIconColor = Color.White
                         ),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp)
                     )
                 }
                 if (rootEnabled) {
                     NavigationDrawerItem(
-                        icon = { Icon(FolderVector, contentDescription = null) },
+                        icon = { Icon(FolderVector, contentDescription = null, modifier = Modifier.size(20.dp)) },
                         label = {
                             Column {
                                 Text("Root")
@@ -458,16 +471,22 @@ fun ZWrapApp() {
                         },
                         selected = safTree == null && currentDir.absolutePath == "/",
                         onClick = { navigateTo(File("/")) },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = Color(0xFF3A4566),
+                            selectedContainerColor = Color(0xFF2E3A57),
                             selectedTextColor = Color.White,
                             selectedIconColor = Color.White
                         ),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp)
                     )
                 }
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                Text(
+                    "SHORTCUTS",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF8E97B0),
+                    modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp)
+                )
                 val shortcuts = listOf(
                     "Download" to Environment.DIRECTORY_DOWNLOADS,
                     "Documents" to Environment.DIRECTORY_DOCUMENTS,
@@ -479,29 +498,30 @@ fun ZWrapApp() {
                 shortcuts.forEach { (label, type) ->
                     val dir = File(Environment.getExternalStorageDirectory(), type)
                     NavigationDrawerItem(
-                        icon = { Icon(FolderVector, contentDescription = null) },
+                        icon = { Icon(FolderVector, contentDescription = null, modifier = Modifier.size(20.dp)) },
                         label = { Text(label) },
                         selected = safTree == null && currentDir.absolutePath == dir.absolutePath,
                         onClick = { navigateTo(dir) },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = Color(0xFF3A4566),
+                            selectedContainerColor = Color(0xFF2E3A57),
                             selectedTextColor = Color.White,
                             selectedIconColor = Color.White
                         ),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp)
                     )
                 }
                 if (bookmarks.isNotEmpty()) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                     Text(
-                        "Bookmarks",
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        "BOOKMARKS",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF8E97B0),
+                        modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp)
                     )
                     bookmarks.forEach { path ->
                         NavigationDrawerItem(
-                            icon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                            icon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(20.dp)) },
                             label = {
                                 Column {
                                     Text(File(path).name.ifBlank { path })
@@ -516,32 +536,32 @@ fun ZWrapApp() {
                             },
                             selected = currentDir.absolutePath == path,
                             onClick = { navigateTo(File(path)) },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                         colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = Color(0xFF3A4566),
+                            selectedContainerColor = Color(0xFF2E3A57),
                             selectedTextColor = Color.White,
                             selectedIconColor = Color.White
                         ),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp)
                         )
                     }
                 }
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                Spacer(Modifier.height(12.dp))
                 NavigationDrawerItem(
-                    icon = { Icon(FolderVector, contentDescription = null) },
-                    label = { Text("Open folder with SAF") },
+                    icon = { Icon(FolderVector, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    label = { Text("Open folder with SAF", fontSize = 15.sp) },
                     selected = safTree != null,
                     onClick = {
                         scope.launch { drawerState.close() }
                         safLauncher.launch(null)
                     },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                         colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = Color(0xFF3A4566),
+                            selectedContainerColor = Color(0xFF2E3A57),
                             selectedTextColor = Color.White,
                             selectedIconColor = Color.White
                         ),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp)
                 )
                 Spacer(Modifier.height(16.dp))
             }
