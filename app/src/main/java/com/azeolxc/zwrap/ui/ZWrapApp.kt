@@ -1655,113 +1655,218 @@ fun ZWrapApp(
     }
 
     contextEntry?.let { entry ->
-        ModalBottomSheet(onDismissRequest = { contextEntry = null }) {
-            Column(modifier = Modifier.padding(bottom = 24.dp)) {
-                Text(
-                    entry.name,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                HorizontalDivider()
+        ModalBottomSheet(
+            onDismissRequest = { contextEntry = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                ) {
+                    if (entry.isDirectory) {
+                        FolderWithEmblem(entry.name, 44.dp)
+                    } else {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                FileVector,
+                                contentDescription = null,
+                                tint = fileTypeColor(entry.extension),
+                                modifier = Modifier.size(44.dp)
+                            )
+                            if (entry.extension.isNotEmpty()) {
+                                Text(
+                                    entry.extension.take(4).uppercase(),
+                                    color = Color.White,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            entry.name,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            buildString {
+                                append(
+                                    when {
+                                        entry.isDirectory -> "Folder \u2022 " +
+                                            when (entry.childCount) {
+                                                null -> ""
+                                                0 -> "0 items \u2022 "
+                                                1 -> "1 item \u2022 "
+                                                else -> "${entry.childCount} items \u2022 "
+                                            }
+                                        else -> formatSize(entry.size) + " \u2022 "
+                                    }
+                                )
+                                append(formatDate(entry.modified))
+                            },
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
                 @Composable
-                fun item(label: String, action: () -> Unit) {
-                    Text(
-                        label,
-                        fontSize = 17.sp,
+                fun group(label: String, content: @Composable () -> Unit) {
+                    MenuSectionLabel(label)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(vertical = 4.dp)
+                    ) { content() }
+                }
+
+                @Composable
+                fun item(
+                    icon: ImageVector,
+                    label: String,
+                    danger: Boolean = false,
+                    action: () -> Unit
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
                                 contextEntry = null
                                 action()
                             }
-                            .padding(horizontal = 20.dp, vertical = 14.dp)
-                    )
-                }
-                if (!entry.isDirectory && entry.extension.equals("apk", true)) {
-                    item("Install") { openFile(entry.file) }
-                }
-                if (!entry.isDirectory && !isArchive(entry.file) &&
-                    !entry.extension.equals("apk", true)
-                ) {
-                    item("Open") { openFile(entry.file) }
-                }
-                if (!entry.isDirectory && isArchive(entry.file)) {
-                    item("View") { openArchive(entry.file) }
-                    item("Extract here") {
-                        dialogEntry = entry
-                        extractPassword = ""
-                        dialog = "extract"
-                    }
-                    item("Test") {
-                        busy = "Testing archive"
-                        scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                ArchiveEngine.test(entry.file, null)
+                            .padding(horizontal = 16.dp, vertical = 13.dp)
+                    ) {
+                        Icon(
+                            icon,
+                            contentDescription = null,
+                            tint = if (danger) {
+                                Color(0xFFE57373)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(21.dp)
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            label,
+                            fontSize = 16.sp,
+                            color = if (danger) {
+                                Color(0xFFE57373)
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
                             }
-                            busy = null
-                            launch {
-                                snackbar.showSnackbar(
-                                    if (result.isSuccess) {
-                                        "Integrity OK"
-                                    } else {
-                                        result.exceptionOrNull()?.message
-                                            ?: "Integrity test failed"
+                        )
+                    }
+                }
+
+                val isApk = !entry.isDirectory &&
+                    entry.extension.equals("apk", true)
+                val isArch = !entry.isDirectory && isArchive(entry.file)
+                if (isApk || isArch || !entry.isDirectory) {
+                    group(if (isArch && !isApk) "ARCHIVE" else "OPEN") {
+                        if (isApk) {
+                            item(PlayVector, "Install") { openFile(entry.file) }
+                        }
+                        if (!entry.isDirectory && !isArch && !isApk) {
+                            item(PlayVector, "Open") { openFile(entry.file) }
+                        }
+                        if (isArch) {
+                            item(EyeVector, "View") { openArchive(entry.file) }
+                            item(ExtractVector, "Extract here") {
+                                dialogEntry = entry
+                                extractPassword = ""
+                                dialog = "extract"
+                            }
+                            item(ShieldVector, "Test") {
+                                busy = "Testing archive"
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        ArchiveEngine.test(entry.file, null)
                                     }
-                                )
+                                    busy = null
+                                    launch {
+                                        snackbar.showSnackbar(
+                                            if (result.isSuccess) {
+                                                "Integrity OK"
+                                            } else {
+                                                result.exceptionOrNull()?.message
+                                                    ?: "Integrity test failed"
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
-                item("Compress to *.zip") {
-                    selection = setOf(entry.file.absolutePath)
-                    dialogText = entry.name.substringBeforeLast('.')
-                    createFormat = "zip"
-                    createPassword = ""
-                    dialog = "create-archive"
+                group("COMPRESSION") {
+                    item(DocumentVector, "Compress to *.zip") {
+                        selection = setOf(entry.file.absolutePath)
+                        dialogText = entry.name.substringBeforeLast('.')
+                        createFormat = "zip"
+                        createPassword = ""
+                        dialog = "create-archive"
+                    }
+                    item(ArchiveVector, "Compress to *.7z") {
+                        selection = setOf(entry.file.absolutePath)
+                        dialogText = entry.name.substringBeforeLast('.')
+                        createFormat = "7z"
+                        createPassword = ""
+                        dialog = "create-archive"
+                    }
+                    item(SortVector, "Compress...") {
+                        selection = setOf(entry.file.absolutePath)
+                        dialogText = entry.name.substringBeforeLast('.')
+                        createPassword = ""
+                        dialog = "create-archive"
+                    }
                 }
-                item("Compress to *.7z") {
-                    selection = setOf(entry.file.absolutePath)
-                    dialogText = entry.name.substringBeforeLast('.')
-                    createFormat = "7z"
-                    createPassword = ""
-                    dialog = "create-archive"
+                group("ACTIONS") {
+                    item(CopyVector, "Copy") {
+                        clipboard = ClipboardState(listOf(entry), move = false)
+                    }
+                    item(CutVector, "Cut") {
+                        clipboard = ClipboardState(listOf(entry), move = true)
+                    }
+                    item(Icons.Filled.Delete, "Delete", danger = true) {
+                        selection = setOf(entry.file.absolutePath)
+                        dialog = "delete"
+                    }
+                    item(PencilVector, "Rename") {
+                        dialogEntry = entry
+                        dialogText = entry.name
+                        dialog = "rename"
+                    }
+                    if (!entry.isDirectory) {
+                        item(ShareVector, "Share") { shareFiles(listOf(entry.file)) }
+                    }
                 }
-                item("Compress...") {
-                    selection = setOf(entry.file.absolutePath)
-                    dialogText = entry.name.substringBeforeLast('.')
-                    createPassword = ""
-                    dialog = "create-archive"
-                }
-                item("Copy") {
-                    clipboard = ClipboardState(listOf(entry), move = false)
-                }
-                item("Cut") {
-                    clipboard = ClipboardState(listOf(entry), move = true)
-                }
-                item("Delete") {
-                    selection = setOf(entry.file.absolutePath)
-                    dialog = "delete"
-                }
-                item("Rename") {
-                    dialogEntry = entry
-                    dialogText = entry.name
-                    dialog = "rename"
-                }
-                if (!entry.isDirectory) {
-                    item("Share") { shareFiles(listOf(entry.file)) }
-                }
-                item("Information") {
-                    dialogEntry = entry
-                    dialog = "info"
-                }
-                if (entry.isDirectory) {
-                    item("Add to Favorites") {
-                        if (entry.file.absolutePath !in bookmarks) {
-                            bookmarks = bookmarks + entry.file.absolutePath
-                            prefs.bookmarks = bookmarks
+                group("MORE") {
+                    item(InfoVector, "Information") {
+                        dialogEntry = entry
+                        dialog = "info"
+                    }
+                    if (entry.isDirectory) {
+                        item(Icons.Filled.Star, "Add to Favorites") {
+                            if (entry.file.absolutePath !in bookmarks) {
+                                bookmarks = bookmarks + entry.file.absolutePath
+                                prefs.bookmarks = bookmarks
+                            }
                         }
                     }
                 }
