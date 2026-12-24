@@ -467,7 +467,7 @@ fun ZWrapApp(
                         modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp)
                     ) {
                         Image(
-                            painter = painterResource(R.mipmap.ic_launcher),
+                            painter = painterResource(R.drawable.zwrap_logo),
                             contentDescription = null,
                             modifier = Modifier
                                 .size(48.dp)
@@ -1881,7 +1881,7 @@ fun ZWrapApp(
                 text = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Image(
-                            painter = painterResource(R.mipmap.ic_launcher),
+                            painter = painterResource(R.drawable.zwrap_logo),
                             contentDescription = null,
                             modifier = Modifier
                                 .size(76.dp)
