@@ -31,13 +31,11 @@ class Prefs(context: Context) {
 
     var bookmarks: List<String>
         get() = prefs.getString(KEY_BOOKMARKS, "")
-            ?.split('
-')
+            ?.split('\n')
             ?.filter { it.isNotBlank() }
             ?: emptyList()
         set(value) = prefs.edit()
-            .putString(KEY_BOOKMARKS, value.joinToString("
-"))
+            .putString(KEY_BOOKMARKS, value.joinToString("\n"))
             .apply()
 
     companion object {
