@@ -13,12 +13,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +61,8 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
@@ -67,11 +71,14 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -91,16 +98,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.azeolxc.zwrap.R
 import com.azeolxc.zwrap.data.ArchiveEngine
 import com.azeolxc.zwrap.data.ArchiveEntryInfo
 import com.azeolxc.zwrap.data.FileEntry
@@ -126,7 +139,10 @@ private data class SafEntry(val documentId: String, val name: String, val isDire
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun ZWrapApp() {
+fun ZWrapApp(
+    darkTheme: Boolean = true,
+    onDarkThemeChange: (Boolean) -> Unit = {}
+) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val scope = rememberCoroutineScope()
@@ -1839,6 +1855,194 @@ fun ZWrapApp() {
     }
 }
 
+
+// Simple line icons drawn in code so the redesign needs no extra
+// icon-pack dependency (which would grow every APK).
+private fun lineIcon(name: String, draw: PathBuilder.() -> Unit): ImageVector =
+    ImageVector.Builder(
+        name = name, defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f
+    ).apply {
+        path(
+            stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+            strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) { draw() }
+    }.build()
+
+private val PhoneVector get() = lineIcon("Phone") {
+    moveTo(7f, 3f); horizontalLineTo(17f); verticalLineTo(21f); horizontalLineTo(7f); close()
+    moveTo(10.5f, 18f); horizontalLineTo(13.5f)
+}
+private val SdCardVector get() = lineIcon("SdCard") {
+    moveTo(7f, 3f); horizontalLineTo(14f); lineTo(18f, 7f); verticalLineTo(21f)
+    horizontalLineTo(7f); close()
+    moveTo(10f, 7f); verticalLineTo(11f); moveTo(13.5f, 7f); verticalLineTo(11f)
+}
+private val TerminalVector get() = lineIcon("Terminal") {
+    moveTo(3f, 5f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
+    moveTo(7f, 9.5f); lineTo(10.5f, 12f); lineTo(7f, 14.5f)
+    moveTo(13f, 15f); horizontalLineTo(17f)
+}
+private val DownloadVector get() = lineIcon("Download") {
+    moveTo(12f, 4f); verticalLineTo(15f)
+    moveTo(7f, 10.5f); lineTo(12f, 15.5f); lineTo(17f, 10.5f)
+    moveTo(5f, 20f); horizontalLineTo(19f)
+}
+private val DocumentVector get() = lineIcon("Document") {
+    moveTo(7f, 3f); horizontalLineTo(14f); lineTo(18f, 7f); verticalLineTo(21f)
+    horizontalLineTo(7f); close()
+    moveTo(14f, 3f); verticalLineTo(7f); horizontalLineTo(18f)
+    moveTo(10f, 12f); horizontalLineTo(15f); moveTo(10f, 16f); horizontalLineTo(15f)
+}
+private val CameraVector get() = lineIcon("Camera") {
+    moveTo(3f, 8f); horizontalLineTo(7f); lineTo(9f, 5.5f); horizontalLineTo(15f)
+    lineTo(17f, 8f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
+    moveTo(9f, 13.5f); arcTo(3f, 3f, 0f, true, true, 15f, 13.5f)
+    arcTo(3f, 3f, 0f, true, true, 9f, 13.5f)
+}
+private val ImageVectorIcon get() = lineIcon("Image") {
+    moveTo(3f, 5f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
+    moveTo(4f, 17f); lineTo(10f, 11f); lineTo(14f, 15f); lineTo(17f, 12.5f); lineTo(20f, 15.5f)
+    moveTo(8f, 9f); horizontalLineTo(8.1f)
+}
+private val MusicVector get() = lineIcon("Music") {
+    moveTo(9f, 18f); verticalLineTo(6f); lineTo(19f, 4f); verticalLineTo(16f)
+    moveTo(6.5f, 18f); arcTo(2.5f, 2.5f, 0f, true, true, 11.5f, 18f)
+    arcTo(2.5f, 2.5f, 0f, true, true, 6.5f, 18f)
+    moveTo(16.5f, 16f); arcTo(2.5f, 2.5f, 0f, true, true, 21.5f, 16f)
+    arcTo(2.5f, 2.5f, 0f, true, true, 16.5f, 16f)
+}
+private val MovieVector get() = lineIcon("Movie") {
+    moveTo(3f, 5f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
+    moveTo(8f, 5f); verticalLineTo(19f); moveTo(16f, 5f); verticalLineTo(19f)
+    moveTo(3f, 10f); horizontalLineTo(8f); moveTo(3f, 14f); horizontalLineTo(8f)
+    moveTo(16f, 10f); horizontalLineTo(21f); moveTo(16f, 14f); horizontalLineTo(21f)
+}
+private val ExternalVector get() = lineIcon("External") {
+    moveTo(10f, 5f); horizontalLineTo(5f); verticalLineTo(19f); horizontalLineTo(19f)
+    verticalLineTo(14f)
+    moveTo(14f, 5f); horizontalLineTo(19f); verticalLineTo(10f)
+    moveTo(19f, 5f); lineTo(11f, 13f)
+}
+private val GearVector get() = lineIcon("Gear") {
+    moveTo(9f, 12f); arcTo(3f, 3f, 0f, true, true, 15f, 12f)
+    arcTo(3f, 3f, 0f, true, true, 9f, 12f)
+    moveTo(12f, 3f); verticalLineTo(6f); moveTo(12f, 18f); verticalLineTo(21f)
+    moveTo(3f, 12f); horizontalLineTo(6f); moveTo(18f, 12f); horizontalLineTo(21f)
+    moveTo(5.6f, 5.6f); lineTo(7.7f, 7.7f); moveTo(16.3f, 16.3f); lineTo(18.4f, 18.4f)
+    moveTo(18.4f, 5.6f); lineTo(16.3f, 7.7f); moveTo(7.7f, 16.3f); lineTo(5.6f, 18.4f)
+}
+private val CopyVector get() = lineIcon("Copy") {
+    moveTo(9f, 9f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(9f); close()
+    moveTo(5f, 15f); horizontalLineTo(4f); verticalLineTo(4f); horizontalLineTo(15f); verticalLineTo(5f)
+}
+private val CutVector get() = lineIcon("Cut") {
+    moveTo(6f, 6f); arcTo(2.5f, 2.5f, 0f, true, true, 11f, 6f)
+    arcTo(2.5f, 2.5f, 0f, true, true, 6f, 6f)
+    moveTo(6f, 18f); arcTo(2.5f, 2.5f, 0f, true, true, 11f, 18f)
+    arcTo(2.5f, 2.5f, 0f, true, true, 6f, 18f)
+    moveTo(10f, 8f); lineTo(20f, 19f); moveTo(10f, 16f); lineTo(20f, 5f)
+}
+private val PencilVector get() = lineIcon("Pencil") {
+    moveTo(5f, 19f); lineTo(6.5f, 14.5f); lineTo(16f, 5f); lineTo(19f, 8f)
+    lineTo(9.5f, 17.5f); close()
+    moveTo(14.5f, 6.5f); lineTo(17.5f, 9.5f)
+}
+private val InfoVector get() = lineIcon("Info") {
+    moveTo(4f, 12f); arcTo(8f, 8f, 0f, true, true, 20f, 12f)
+    arcTo(8f, 8f, 0f, true, true, 4f, 12f)
+    moveTo(12f, 11f); verticalLineTo(16f); moveTo(12f, 7.5f); horizontalLineTo(12.1f)
+}
+private val ArchiveVector get() = lineIcon("Archive") {
+    moveTo(4f, 5f); horizontalLineTo(20f); verticalLineTo(9f); horizontalLineTo(4f); close()
+    moveTo(6f, 9f); verticalLineTo(19f); horizontalLineTo(18f); verticalLineTo(9f)
+    moveTo(10f, 13f); horizontalLineTo(14f)
+}
+private val EyeVector get() = lineIcon("Eye") {
+    moveTo(3f, 12f); curveTo(6f, 6f, 18f, 6f, 21f, 12f)
+    curveTo(18f, 18f, 6f, 18f, 3f, 12f)
+    moveTo(9.5f, 12f); arcTo(2.5f, 2.5f, 0f, true, true, 14.5f, 12f)
+    arcTo(2.5f, 2.5f, 0f, true, true, 9.5f, 12f)
+}
+private val ExtractVector get() = lineIcon("Extract") {
+    moveTo(12f, 4f); verticalLineTo(14f)
+    moveTo(7.5f, 9.5f); lineTo(12f, 14f); lineTo(16.5f, 9.5f)
+    moveTo(4f, 17f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(4f); close()
+}
+private val ShieldVector get() = lineIcon("Shield") {
+    moveTo(12f, 3f); lineTo(19f, 5.5f); verticalLineTo(11f)
+    curveTo(19f, 16f, 16f, 19.5f, 12f, 21f)
+    curveTo(8f, 19.5f, 5f, 16f, 5f, 11f); verticalLineTo(5.5f); close()
+    moveTo(9f, 12f); lineTo(11.2f, 14.2f); lineTo(15.5f, 9.8f)
+}
+private val ShareVector get() = lineIcon("Share") {
+    moveTo(12f, 15f); verticalLineTo(4f)
+    moveTo(7.5f, 8f); lineTo(12f, 3.5f); lineTo(16.5f, 8f)
+    moveTo(5f, 12f); horizontalLineTo(5f); verticalLineTo(20f); horizontalLineTo(19f)
+    verticalLineTo(12f)
+}
+private val SelectVector get() = lineIcon("Select") {
+    moveTo(5f, 5f); horizontalLineTo(19f); verticalLineTo(19f); horizontalLineTo(5f); close()
+    moveTo(8.5f, 12.5f); lineTo(11f, 15f); lineTo(15.5f, 9.5f)
+}
+private val FolderPlusVector get() = lineIcon("FolderPlus") {
+    moveTo(3f, 6f); horizontalLineTo(9f); lineTo(11f, 8f); horizontalLineTo(21f)
+    verticalLineTo(18f); horizontalLineTo(3f); close()
+    moveTo(12f, 11f); verticalLineTo(15f); moveTo(10f, 13f); horizontalLineTo(14f)
+}
+private val FilePlusVector get() = lineIcon("FilePlus") {
+    moveTo(7f, 3f); horizontalLineTo(14f); lineTo(18f, 7f); verticalLineTo(21f)
+    horizontalLineTo(7f); close()
+    moveTo(12.5f, 11f); verticalLineTo(16f); moveTo(10f, 13.5f); horizontalLineTo(15f)
+}
+private val ExitVector get() = lineIcon("Exit") {
+    moveTo(14f, 5f); horizontalLineTo(6f); verticalLineTo(19f); horizontalLineTo(14f)
+    moveTo(11f, 12f); horizontalLineTo(20f)
+    moveTo(16.5f, 8f); lineTo(20.5f, 12f); lineTo(16.5f, 16f)
+}
+private val GridVector get() = lineIcon("Grid") {
+    moveTo(4f, 4f); horizontalLineTo(10f); verticalLineTo(10f); horizontalLineTo(4f); close()
+    moveTo(14f, 4f); horizontalLineTo(20f); verticalLineTo(10f); horizontalLineTo(14f); close()
+    moveTo(4f, 14f); horizontalLineTo(10f); verticalLineTo(20f); horizontalLineTo(4f); close()
+    moveTo(14f, 14f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(14f); close()
+}
+private val SortVector get() = lineIcon("Sort") {
+    moveTo(7f, 4f); verticalLineTo(17f)
+    moveTo(4f, 14f); lineTo(7f, 17.5f); lineTo(10f, 14f)
+    moveTo(14f, 7f); horizontalLineTo(20f)
+    moveTo(14f, 12f); horizontalLineTo(18f)
+    moveTo(14f, 17f); horizontalLineTo(16f)
+}
+private val RefreshVector get() = lineIcon("Refresh") {
+    moveTo(19f, 12f); arcTo(7f, 7f, 0f, true, true, 12f, 5f)
+    moveTo(12f, 2.5f); verticalLineTo(6f); horizontalLineTo(15.5f)
+    moveTo(5f, 12f); arcTo(7f, 7f, 0f, true, true, 12f, 19f)
+    moveTo(12f, 21.5f); verticalLineTo(18f); horizontalLineTo(8.5f)
+}
+private val BookmarkVector get() = lineIcon("Bookmark") {
+    moveTo(7f, 4f); horizontalLineTo(17f); verticalLineTo(20f)
+    lineTo(12f, 16f); lineTo(7f, 20f); close()
+}
+private val MoonVector get() = lineIcon("Moon") {
+    moveTo(19f, 14.5f); arcTo(8f, 8f, 0f, true, false, 9.5f, 5f)
+    arcTo(6.5f, 6.5f, 0f, true, true, 19f, 14.5f)
+}
+private val StorageVector get() = lineIcon("Storage") {
+    moveTo(4f, 6f); horizontalLineTo(20f); verticalLineTo(18f); horizontalLineTo(4f); close()
+    moveTo(4f, 12f); horizontalLineTo(20f)
+    moveTo(7f, 9f); horizontalLineTo(7.1f); moveTo(7f, 15f); horizontalLineTo(7.1f)
+}
+private val AndroidVector get() = lineIcon("Android") {
+    moveTo(6f, 10f); horizontalLineTo(18f); verticalLineTo(18f); horizontalLineTo(6f); close()
+    moveTo(8f, 10f); curveTo(8f, 6f, 16f, 6f, 16f, 10f)
+    moveTo(9.5f, 8f); horizontalLineTo(9.6f); moveTo(14.5f, 8f); horizontalLineTo(14.6f)
+    moveTo(4.5f, 11f); verticalLineTo(16f); moveTo(19.5f, 11f); verticalLineTo(16f)
+}
+private val PlayVector get() = lineIcon("Play") {
+    moveTo(8f, 5f); lineTo(19f, 12f); lineTo(8f, 19f); close()
+}
 
 private val FolderVector: ImageVector
     get() = ImageVector.Builder(
