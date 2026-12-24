@@ -935,66 +935,47 @@ fun ZWrapApp(
                                                 .padding(16.dp)
                                         ) {
                                             MenuSectionLabel("VIEW MODE")
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .border(
-                                                        1.dp,
-                                                        MaterialTheme.colorScheme
-                                                            .surfaceContainerHighest,
-                                                        RoundedCornerShape(12.dp)
+                                            ViewMode.entries.forEach { mode ->
+                                                Row(
+                                                    verticalAlignment =
+                                                        Alignment.CenterVertically,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .clickable {
+                                                            viewMode = mode
+                                                            prefs.viewMode = mode
+                                                        }
+                                                        .padding(vertical = 4.dp)
+                                                ) {
+                                                    Icon(
+                                                        when (mode) {
+                                                            ViewMode.DETAILED ->
+                                                                DetailedVector
+                                                            ViewMode.COMPACT ->
+                                                                CompactVector
+                                                            ViewMode.GRID -> GridVector
+                                                        },
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(20.dp)
                                                     )
-                                            ) {
-                                                ViewMode.entries.forEach { mode ->
-                                                    val active = viewMode == mode
-                                                    Row(
-                                                        verticalAlignment =
-                                                            Alignment.CenterVertically,
-                                                        horizontalArrangement =
-                                                            Arrangement.Center,
-                                                        modifier = Modifier
-                                                            .weight(1f)
-                                                            .background(
-                                                                if (active) {
-                                                                    MaterialTheme.colorScheme
-                                                                        .primaryContainer
-                                                                } else {
-                                                                    Color.Transparent
-                                                                }
-                                                            )
-                                                            .clickable {
+                                                    Spacer(Modifier.width(12.dp))
+                                                    Text(
+                                                        mode.name.lowercase()
+                                                            .replaceFirstChar {
+                                                                it.uppercase()
+                                                            },
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    Switch(
+                                                        checked = viewMode == mode,
+                                                        onCheckedChange = { on ->
+                                                            if (on) {
                                                                 viewMode = mode
                                                                 prefs.viewMode = mode
                                                             }
-                                                            .padding(vertical = 9.dp)
-                                                    ) {
-                                                        if (active) {
-                                                            Icon(
-                                                                Icons.Filled.Check,
-                                                                contentDescription = null,
-                                                                modifier = Modifier.size(15.dp)
-                                                            )
-                                                            Spacer(Modifier.width(4.dp))
                                                         }
-                                                        Icon(
-                                                            when (mode) {
-                                                                ViewMode.DETAILED -> Icons.Filled.List
-                                                                ViewMode.COMPACT -> SortVector
-                                                                ViewMode.GRID -> GridVector
-                                                            },
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                        Spacer(Modifier.width(5.dp))
-                                                        Text(
-                                                            mode.name.lowercase()
-                                                                .replaceFirstChar {
-                                                                    it.uppercase()
-                                                                },
-                                                            fontSize = 13.sp
-                                                        )
-                                                    }
+                                                    )
                                                 }
                                             }
                                             MenuSectionLabel("PREFERENCES")
@@ -1032,33 +1013,31 @@ fun ZWrapApp(
                                                             sortMode = mode
                                                             prefs.sortMode = mode
                                                         }
-                                                        .padding(vertical = 9.dp)
+                                                        .padding(vertical = 4.dp)
                                                 ) {
-                                                    if (sortMode == mode) {
-                                                        Icon(
-                                                            Icons.Filled.Check,
-                                                            contentDescription = null,
-                                                            tint = MaterialTheme.colorScheme
-                                                                .primary,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    } else {
-                                                        Spacer(Modifier.width(18.dp))
-                                                    }
-                                                    Spacer(Modifier.width(10.dp))
                                                     Icon(
                                                         when (mode) {
                                                             SortMode.NAME -> SortVector
                                                             SortMode.SIZE -> StorageVector
-                                                            SortMode.DATE -> RefreshVector
+                                                            SortMode.DATE -> CalendarVector
                                                             SortMode.TYPE -> DocumentVector
                                                         },
                                                         contentDescription = null,
-                                                        modifier = Modifier.size(19.dp)
+                                                        modifier = Modifier.size(20.dp)
                                                     )
                                                     Spacer(Modifier.width(12.dp))
                                                     Text(
-                                                        "Sort by ${mode.name.lowercase()}"
+                                                        "Sort by ${mode.name.lowercase()}",
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    Switch(
+                                                        checked = sortMode == mode,
+                                                        onCheckedChange = { on ->
+                                                            if (on) {
+                                                                sortMode = mode
+                                                                prefs.sortMode = mode
+                                                            }
+                                                        }
                                                     )
                                                 }
                                             }
@@ -2241,12 +2220,12 @@ fun ZWrapApp(
                             Text("Existing files:")
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 ArchiveEngine.Overwrite.entries.forEach { mode ->
-                                    TextButton(onClick = { extractOverwrite = mode }) {
-                                        Text(
-                                            (if (extractOverwrite == mode) "✓ " else "") +
-                                                mode.name.lowercase()
-                                        )
-                                    }
+                                    FilterChip(
+                                        selected = extractOverwrite == mode,
+                                        onClick = { extractOverwrite = mode },
+                                        label = { Text(mode.name.lowercase()) },
+                                        shape = CircleShape
+                                    )
                                 }
                             }
                         }
@@ -2341,23 +2320,23 @@ fun ZWrapApp(
                         ) {
                             listOf("7z", "zip", "tar", "gzip", "xz", "bzip2", "zstd")
                                 .forEach { format ->
-                                    TextButton(onClick = { createFormat = format }) {
-                                        Text(
-                                            (if (createFormat == format) "✓ " else "") +
-                                                format
-                                        )
-                                    }
+                                    FilterChip(
+                                        selected = createFormat == format,
+                                        onClick = { createFormat = format },
+                                        label = { Text(format) },
+                                        shape = CircleShape
+                                    )
                                 }
                         }
                         Text("Level: $createLevel")
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(0, 1, 5, 9).forEach { level ->
-                                TextButton(onClick = { createLevel = level }) {
-                                    Text(
-                                        (if (createLevel == level) "✓ " else "") +
-                                            level.toString()
-                                    )
-                                }
+                                FilterChip(
+                                    selected = createLevel == level,
+                                    onClick = { createLevel = level },
+                                    label = { Text(level.toString()) },
+                                    shape = CircleShape
+                                )
                             }
                         }
                         OutlinedTextField(
@@ -2369,12 +2348,17 @@ fun ZWrapApp(
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (createFormat == "7z") {
-                            TextButton(onClick = {
-                                createEncryptHeaders = !createEncryptHeaders
-                            }) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Text(
-                                    (if (createEncryptHeaders) "✓ " else "") +
-                                        "Encrypt file names"
+                                    "Encrypt file names",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = createEncryptHeaders,
+                                    onCheckedChange = { createEncryptHeaders = it }
                                 )
                             }
                         }
@@ -2388,12 +2372,17 @@ fun ZWrapApp(
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        TextButton(onClick = {
-                            createDeleteSources = !createDeleteSources
-                        }) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Text(
-                                (if (createDeleteSources) "✓ " else "") +
-                                    "Delete source files"
+                                "Delete source files",
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = createDeleteSources,
+                                onCheckedChange = { createDeleteSources = it }
                             )
                         }
                     }
@@ -2632,10 +2621,30 @@ private val SortVector get() = lineIcon("Sort") {
     moveTo(14f, 17f); horizontalLineTo(16f)
 }
 private val RefreshVector get() = lineIcon("Refresh") {
-    moveTo(19f, 12f); arcTo(7f, 7f, 0f, true, true, 12f, 5f)
-    moveTo(12f, 2.5f); verticalLineTo(6f); horizontalLineTo(15.5f)
-    moveTo(5f, 12f); arcTo(7f, 7f, 0f, true, true, 12f, 19f)
-    moveTo(12f, 21.5f); verticalLineTo(18f); horizontalLineTo(8.5f)
+    moveTo(21f, 4f); verticalLineTo(9f); horizontalLineTo(16f)
+    moveTo(3f, 20f); verticalLineTo(15f); horizontalLineTo(8f)
+    moveTo(5f, 9f); arcTo(8f, 8f, 0f, false, true, 21f, 9f)
+    moveTo(19f, 15f); arcTo(8f, 8f, 0f, false, true, 3f, 15f)
+}
+private val CalendarVector get() = lineIcon("Calendar") {
+    moveTo(4f, 6f); horizontalLineTo(20f); verticalLineTo(20f)
+    horizontalLineTo(4f); close()
+    moveTo(4f, 10f); horizontalLineTo(20f)
+    moveTo(8f, 3f); verticalLineTo(7f); moveTo(16f, 3f); verticalLineTo(7f)
+}
+private val DetailedVector get() = lineIcon("Detailed") {
+    moveTo(8f, 6f); horizontalLineTo(20f)
+    moveTo(8f, 12f); horizontalLineTo(20f)
+    moveTo(8f, 18f); horizontalLineTo(20f)
+    moveTo(4f, 6f); horizontalLineTo(4.1f)
+    moveTo(4f, 12f); horizontalLineTo(4.1f)
+    moveTo(4f, 18f); horizontalLineTo(4.1f)
+}
+private val CompactVector get() = lineIcon("Compact") {
+    moveTo(4f, 6f); horizontalLineTo(20f)
+    moveTo(4f, 10f); horizontalLineTo(20f)
+    moveTo(4f, 14f); horizontalLineTo(20f)
+    moveTo(4f, 18f); horizontalLineTo(20f)
 }
 private val BookmarkVector get() = lineIcon("Bookmark") {
     moveTo(7f, 4f); horizontalLineTo(17f); verticalLineTo(20f)
