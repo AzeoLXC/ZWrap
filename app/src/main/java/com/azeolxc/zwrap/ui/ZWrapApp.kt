@@ -2205,6 +2205,7 @@ fun ZWrapApp(
                         onValueChange = { dialogText = it },
                         label = { Text("Password") },
                         singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 },
@@ -2234,6 +2235,7 @@ fun ZWrapApp(
                                 onValueChange = { extractPassword = it },
                                 label = { Text("Password (if any)") },
                                 singleLine = true,
+                                shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text("Existing files:")
@@ -2330,6 +2332,7 @@ fun ZWrapApp(
                             onValueChange = { dialogText = it },
                             label = { Text("Name") },
                             singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(
@@ -2362,6 +2365,7 @@ fun ZWrapApp(
                             onValueChange = { createPassword = it },
                             label = { Text("Password (optional)") },
                             singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (createFormat == "7z") {
@@ -2381,6 +2385,7 @@ fun ZWrapApp(
                             },
                             label = { Text("Split volume MB (optional)") },
                             singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         TextButton(onClick = {
@@ -3125,6 +3130,7 @@ private fun NameDialog(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             )
         },
