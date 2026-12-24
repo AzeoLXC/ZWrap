@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -138,7 +139,6 @@ fun ZWrapApp() {
     var safEntries by remember { mutableStateOf<List<SafEntry>>(emptyList()) }
 
     var showViewMenu by remember { mutableStateOf(false) }
-    var showOverflow by remember { mutableStateOf(false) }
     var fabExpanded by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<String?>(null) }
     var dialogEntry by remember { mutableStateOf<FileEntry?>(null) }
@@ -391,7 +391,12 @@ fun ZWrapApp() {
                                 Text(safStack.lastOrNull()?.second ?: "SAF folder")
                             } else {
                                 Text(
-                                    currentDir.name.ifBlank { currentDir.absolutePath },
+                                    volumes.firstOrNull {
+                                        it.path == currentDir.absolutePath
+                                    }?.label
+                                        ?: currentDir.name.ifBlank {
+                                            currentDir.absolutePath
+                                        },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -464,16 +469,8 @@ fun ZWrapApp() {
                                                 showViewMenu = false
                                             }
                                         )
-                                    }
-                                }
-                                Box {
-                                    IconButton(onClick = { showOverflow = true }) {
-                                        Icon(Icons.Filled.MoreVert, contentDescription = "More")
-                                    }
-                                    DropdownMenu(
-                                        expanded = showOverflow,
-                                        onDismissRequest = { showOverflow = false }
-                                    ) {
+                                        HorizontalDivider()
+                                        run {
                                         DropdownMenuItem(
                                             text = { Text("Bookmark this folder") },
                                             onClick = {
@@ -481,14 +478,14 @@ fun ZWrapApp() {
                                                     bookmarks = bookmarks + currentDir.absolutePath
                                                     prefs.bookmarks = bookmarks
                                                 }
-                                                showOverflow = false
+                                                showViewMenu = false
                                             }
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Select all") },
                                             onClick = {
                                                 selection = entries.map { it.file.absolutePath }.toSet()
-                                                showOverflow = false
+                                                showViewMenu = false
                                             }
                                         )
                                         DropdownMenuItem(
@@ -496,9 +493,10 @@ fun ZWrapApp() {
                                             onClick = {
                                                 refreshVolumes()
                                                 scope.launch { loadEntries() }
-                                                showOverflow = false
+                                                showViewMenu = false
                                             }
                                         )
+                                        }
                                     }
                                 }
                             }
@@ -578,7 +576,7 @@ fun ZWrapApp() {
                 }
             },
             bottomBar = {
-                Column {
+                Column(modifier = Modifier.navigationBarsPadding()) {
                     if (selection.isNotEmpty()) {
                         Row(
                             modifier = Modifier
