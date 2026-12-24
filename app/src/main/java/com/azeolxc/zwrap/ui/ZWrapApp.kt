@@ -86,7 +86,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import com.azeolxc.zwrap.data.ArchiveEngine
+import com.azeolxc.zwrap.data.ArchiveEntryInfo
 import com.azeolxc.zwrap.data.FileEntry
+import com.azeolxc.zwrap.data.isArchive
 import com.azeolxc.zwrap.data.FileRepository
 import com.azeolxc.zwrap.data.Prefs
 import com.azeolxc.zwrap.data.SortMode
@@ -143,6 +147,18 @@ fun ZWrapApp() {
     var dialog by remember { mutableStateOf<String?>(null) }
     var dialogEntry by remember { mutableStateOf<FileEntry?>(null) }
     var dialogText by remember { mutableStateOf("") }
+    var archiveFile by remember { mutableStateOf<File?>(null) }
+    var archiveEntries by remember { mutableStateOf<List<ArchiveEntryInfo>>(emptyList()) }
+    var archivePassword by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf<String?>(null) }
+    var createFormat by remember { mutableStateOf("7z") }
+    var createLevel by remember { mutableStateOf(5) }
+    var createPassword by remember { mutableStateOf("") }
+    var createEncryptHeaders by remember { mutableStateOf(true) }
+    var createSplit by remember { mutableStateOf("") }
+    var createDeleteSources by remember { mutableStateOf(false) }
+    var extractPassword by remember { mutableStateOf("") }
+    var extractOverwrite by remember { mutableStateOf(ArchiveEngine.Overwrite.SKIP) }
 
     fun refreshVolumes() {
         volumes = listStorageVolumes(context)
@@ -251,15 +267,82 @@ fun ZWrapApp() {
     fun runOperation(block: () -> Result<*>, successMessage: String) {
         scope.launch {
             val result = withContext(Dispatchers.IO) { block() }
+            // Refresh first so the list updates instantly; the
+            // snackbar suspends until it times out and must never
+            // gate the visible result of an operation.
+            loadEntries()
             result.onSuccess {
-                snackbar.showSnackbar(successMessage)
-                loadEntries()
+                launch { snackbar.showSnackbar(successMessage) }
             }.onFailure { error ->
-                snackbar.showSnackbar(error.message ?: "Operation failed")
+                launch {
+                    snackbar.showSnackbar(error.message ?: "Operation failed")
+                }
             }
         }
     }
 
+    fun openArchive(file: File, password: String? = null) {
+        busy = "Opening archive"
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                ArchiveEngine.list(file, password)
+            }
+            busy = null
+            result.onSuccess {
+                archiveFile = file
+                archiveEntries = it
+                archivePassword = password ?: ""
+            }.onFailure { error ->
+                dialogEntry = FileEntry(file, false, file.length(), file.lastModified(), null)
+                dialogText = ""
+                dialog = "archive-password"
+                scope.launch {
+                    snackbar.showSnackbar(error.message ?: "Password required")
+                }
+            }
+        }
+    }
+
+    fun openFile(file: File) {
+        runCatching {
+            val uri = FileProvider.getUriForFile(
+                context, context.packageName + ".fileprovider", file
+            )
+            val mime = context.contentResolver.getType(uri) ?: "*/*"
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(intent)
+        }.onFailure {
+            scope.launch { snackbar.showSnackbar("No app can open this file") }
+        }
+    }
+
+    fun shareFiles(files: List<File>) {
+        runCatching {
+            val uris = ArrayList(files.map {
+                FileProvider.getUriForFile(
+                    context, context.packageName + ".fileprovider", it
+                )
+            })
+            val intent = if (uris.size == 1) {
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_STREAM, uris.first())
+                }
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                    type = "*/*"
+                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                }
+            }
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(Intent.createChooser(intent, "Share"))
+        }
+    }
+
+    BackHandler(enabled = archiveFile != null) { archiveFile = null }
     BackHandler(enabled = safTree != null || searchQuery != null || selection.isNotEmpty()) {
         when {
             selection.isNotEmpty() -> selection = emptySet()
@@ -583,8 +666,35 @@ fun ZWrapApp() {
                                 .fillMaxWidth()
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly
+                            horizontalArrangement = Arrangement.Start,
+                                modifier = Modifier.horizontalScroll(rememberScrollState())
                         ) {
+                            if (selectedEntries.size == 1 &&
+                                isArchive(selectedEntries.first().file)
+                            ) {
+                                TextButton(onClick = {
+                                    val f = selectedEntries.first().file
+                                    selection = emptySet()
+                                    openArchive(f)
+                                }) { Text("View") }
+                                TextButton(onClick = {
+                                    dialogEntry = selectedEntries.first()
+                                    extractPassword = ""
+                                    dialog = "extract"
+                                }) { Text("Extract") }
+                            }
+                            TextButton(onClick = {
+                                dialogText = if (selectedEntries.size == 1) {
+                                    selectedEntries.first().name.substringBeforeLast('.')
+                                } else {
+                                    "archive"
+                                }
+                                createPassword = ""
+                                dialog = "create-archive"
+                            }) { Text("Compress") }
+                            TextButton(onClick = {
+                                shareFiles(selectedEntries.map { it.file })
+                            }) { Text("Share") }
                             TextButton(onClick = {
                                 clipboard = ClipboardState(selectedEntries, move = false)
                                 selection = emptySet()
@@ -677,6 +787,13 @@ fun ZWrapApp() {
                                 dialog = "new-file"
                             }) { Text("File", modifier = Modifier.padding(horizontal = 8.dp)) }
                             Spacer(Modifier.height(8.dp))
+                            SmallFloatingActionButton(onClick = {
+                                fabExpanded = false
+                                dialogText = "archive"
+                                createPassword = ""
+                                dialog = "create-archive"
+                            }) { Text("Archive", modifier = Modifier.padding(horizontal = 8.dp)) }
+                            Spacer(Modifier.height(8.dp))
                         }
                         FloatingActionButton(onClick = { fabExpanded = !fabExpanded }) {
                             Icon(
@@ -694,6 +811,102 @@ fun ZWrapApp() {
                     .padding(innerPadding)
             ) {
                 when {
+                    archiveFile != null -> {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    archiveFile!!.name,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                TextButton(onClick = {
+                                    dialogEntry = FileEntry(
+                                        archiveFile!!, false,
+                                        archiveFile!!.length(),
+                                        archiveFile!!.lastModified(), null
+                                    )
+                                    extractPassword = archivePassword
+                                    dialog = "extract"
+                                }) { Text("Extract") }
+                                TextButton(onClick = {
+                                    busy = "Testing archive"
+                                    scope.launch {
+                                        val result = withContext(Dispatchers.IO) {
+                                            ArchiveEngine.test(
+                                                archiveFile!!,
+                                                archivePassword.ifEmpty { null }
+                                            )
+                                        }
+                                        busy = null
+                                        launch {
+                                            snackbar.showSnackbar(
+                                                if (result.isSuccess) {
+                                                    "Integrity OK"
+                                                } else {
+                                                    result.exceptionOrNull()?.message
+                                                        ?: "Integrity test failed"
+                                                }
+                                            )
+                                        }
+                                    }
+                                }) { Text("Test") }
+                                TextButton(onClick = { archiveFile = null }) {
+                                    Text("Close")
+                                }
+                            }
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                items(archiveEntries, key = { it.path }) { entry ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            if (entry.isDirectory) FolderVector else FileVector,
+                                            contentDescription = null,
+                                            tint = if (entry.isDirectory) {
+                                                Color(0xFFEF6C00)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                entry.path,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                if (entry.isDirectory) {
+                                                    "Folder"
+                                                } else {
+                                                    formatSize(entry.size)
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(
+                                            entry.modified,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     safTree != null -> {
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
                             if (safStack.isNotEmpty()) {
@@ -781,9 +994,10 @@ fun ZWrapApp() {
                                             selection = toggle(selection, entry)
                                         } else if (entry.isDirectory) {
                                             currentDir = entry.file
+                                        } else if (isArchive(entry.file)) {
+                                            openArchive(entry.file)
                                         } else {
-                                            dialogEntry = entry
-                                            dialog = "info"
+                                            openFile(entry.file)
                                         }
                                     },
                                     onLongClick = {
@@ -903,6 +1117,268 @@ fun ZWrapApp() {
                 )
             }
         }
+        "archive-password" -> {
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text("Archive password") },
+                text = {
+                    OutlinedTextField(
+                        value = dialogText,
+                        onValueChange = { dialogText = it },
+                        label = { Text("Password") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val entry = dialogEntry
+                        val password = dialogText
+                        dialog = null
+                        if (entry != null) openArchive(entry.file, password)
+                    }) { Text("Open") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { dialog = null }) { Text("Cancel") }
+                }
+            )
+        }
+        "extract" -> {
+            val entry = dialogEntry
+            if (entry != null) {
+                AlertDialog(
+                    onDismissRequest = { dialog = null },
+                    title = { Text("Extract ${entry.name}") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = extractPassword,
+                                onValueChange = { extractPassword = it },
+                                label = { Text("Password (if any)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text("Existing files:")
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                ArchiveEngine.Overwrite.entries.forEach { mode ->
+                                    TextButton(onClick = { extractOverwrite = mode }) {
+                                        Text(
+                                            (if (extractOverwrite == mode) "✓ " else "") +
+                                                mode.name.lowercase()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Column {
+                            TextButton(onClick = {
+                                dialog = null
+                                selection = emptySet()
+                                busy = "Extracting"
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        ArchiveEngine.extract(
+                                            entry.file, currentDir,
+                                            extractPassword.ifEmpty { null },
+                                            extractOverwrite
+                                        )
+                                    }
+                                    busy = null
+                                    loadEntries()
+                                    launch {
+                                        snackbar.showSnackbar(
+                                            if (result.isSuccess) {
+                                                "Extracted here"
+                                            } else {
+                                                result.exceptionOrNull()?.message
+                                                    ?: "Extraction failed"
+                                            }
+                                        )
+                                    }
+                                }
+                            }) { Text("Extract here") }
+                            TextButton(onClick = {
+                                dialog = null
+                                selection = emptySet()
+                                busy = "Extracting"
+                                val destination = File(
+                                    currentDir,
+                                    entry.name.substringBeforeLast('.')
+                                )
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        ArchiveEngine.extract(
+                                            entry.file, destination,
+                                            extractPassword.ifEmpty { null },
+                                            extractOverwrite
+                                        )
+                                    }
+                                    busy = null
+                                    loadEntries()
+                                    launch {
+                                        snackbar.showSnackbar(
+                                            if (result.isSuccess) {
+                                                "Extracted to ${destination.name}"
+                                            } else {
+                                                result.exceptionOrNull()?.message
+                                                    ?: "Extraction failed"
+                                            }
+                                        )
+                                    }
+                                }
+                            }) {
+                                Text(
+                                    "Extract to ./${entry.name.substringBeforeLast('.')}/"
+                                )
+                            }
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { dialog = null }) { Text("Cancel") }
+                    }
+                )
+            }
+        }
+        "create-archive" -> {
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text("New archive") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = dialogText,
+                            onValueChange = { dialogText = it },
+                            label = { Text("Name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.horizontalScroll(rememberScrollState())
+                        ) {
+                            listOf("7z", "zip", "tar", "gzip", "xz", "bzip2", "zstd")
+                                .forEach { format ->
+                                    TextButton(onClick = { createFormat = format }) {
+                                        Text(
+                                            (if (createFormat == format) "✓ " else "") +
+                                                format
+                                        )
+                                    }
+                                }
+                        }
+                        Text("Level: $createLevel")
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(0, 1, 5, 9).forEach { level ->
+                                TextButton(onClick = { createLevel = level }) {
+                                    Text(
+                                        (if (createLevel == level) "✓ " else "") +
+                                            level.toString()
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = createPassword,
+                            onValueChange = { createPassword = it },
+                            label = { Text("Password (optional)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (createFormat == "7z") {
+                            TextButton(onClick = {
+                                createEncryptHeaders = !createEncryptHeaders
+                            }) {
+                                Text(
+                                    (if (createEncryptHeaders) "✓ " else "") +
+                                        "Encrypt file names"
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = createSplit,
+                            onValueChange = {
+                                createSplit = it.filter { c -> c.isDigit() }
+                            },
+                            label = { Text("Split volume MB (optional)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        TextButton(onClick = {
+                            createDeleteSources = !createDeleteSources
+                        }) {
+                            Text(
+                                (if (createDeleteSources) "✓ " else "") +
+                                    "Delete source files"
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val sources = if (selectedEntries.isNotEmpty()) {
+                                selectedEntries.map { it.file }
+                            } else {
+                                entries.map { it.file }
+                            }
+                            val extension = when (createFormat) {
+                                "gzip" -> "gz"
+                                "bzip2" -> "bz2"
+                                "zstd" -> "zst"
+                                else -> createFormat
+                            }
+                            val output = File(
+                                currentDir,
+                                dialogText.trim() + "." + extension
+                            )
+                            dialog = null
+                            selection = emptySet()
+                            busy = "Creating archive"
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    ArchiveEngine.create(
+                                        sources = sources,
+                                        output = output,
+                                        format = createFormat,
+                                        level = createLevel,
+                                        password = createPassword.ifEmpty { null },
+                                        encryptHeaders = createEncryptHeaders,
+                                        splitMegabytes = createSplit.toIntOrNull(),
+                                        deleteSources = createDeleteSources
+                                    )
+                                }
+                                busy = null
+                                loadEntries()
+                                launch {
+                                    snackbar.showSnackbar(
+                                        if (result.isSuccess) {
+                                            "Created ${output.name}"
+                                        } else {
+                                            result.exceptionOrNull()?.message
+                                                ?: "Archive creation failed"
+                                        }
+                                    )
+                                }
+                            }
+                        },
+                        enabled = dialogText.isNotBlank()
+                    ) { Text("Create") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { dialog = null }) { Text("Cancel") }
+                }
+            )
+        }
+    }
+    if (busy != null) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(busy!!) },
+            text = { Text("Working, please wait") },
+            confirmButton = {}
+        )
     }
 }
 
