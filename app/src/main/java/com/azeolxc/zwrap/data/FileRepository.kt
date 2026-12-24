@@ -23,6 +23,41 @@ object FileRepository {
             }
     }
 
+    // Root browsing cannot use File.listFiles() outside shared storage:
+    // the app process has no permission there even after su grants root,
+    // because the grant belongs to the su child, not to this process.
+    // Listing therefore runs stat inside su and parses its output.
+    fun listRoot(directory: File, showHidden: Boolean): List<FileEntry> {
+        val quoted = "'" + directory.absolutePath.replace("'", "'\\''") + "'"
+        val globs = if (showHidden) "$quoted/* $quoted/.[!.]*" else "$quoted/*"
+        val script = "for f in $globs; do " +
+            "[ -e \"\$f\" ] || [ -L \"\$f\" ] || continue; " +
+            "stat -c '%F|%s|%Y|%n' \"\$f\"; done"
+        val process = runCatching {
+            ProcessBuilder("su", "-c", script).redirectErrorStream(true).start()
+        }.getOrNull() ?: return emptyList()
+        val output = process.inputStream.bufferedReader().readText()
+        process.waitFor()
+        return output.lineSequence()
+            .mapNotNull { parseRootStatLine(it) }
+            .toList()
+    }
+
+    fun parseRootStatLine(line: String): FileEntry? {
+        val parts = line.split("|", limit = 4)
+        if (parts.size < 4) return null
+        val (type, size, modified, path) = parts
+        if (path.isBlank()) return null
+        val isDirectory = type.contains("directory")
+        return FileEntry(
+            file = File(path),
+            isDirectory = isDirectory,
+            size = if (isDirectory) 0L else size.toLongOrNull() ?: 0L,
+            modified = (modified.toLongOrNull() ?: 0L) * 1000L,
+            childCount = null
+        )
+    }
+
     fun search(root: File, query: String, showHidden: Boolean, limit: Int = 500): List<FileEntry> {
         if (query.isBlank()) return emptyList()
         val needle = query.lowercase()
