@@ -29,6 +29,10 @@ class Prefs(context: Context) {
         get() = prefs.getString(KEY_LAST_PATH, null)
         set(value) = prefs.edit().putString(KEY_LAST_PATH, value).apply()
 
+    var rootEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ROOT, false)
+        set(value) = prefs.edit().putBoolean(KEY_ROOT, value).apply()
+
     var bookmarks: List<String>
         get() = prefs.getString(KEY_BOOKMARKS, "")
             ?.split('\n')
@@ -45,5 +49,6 @@ class Prefs(context: Context) {
         const val KEY_HIDDEN = "show_hidden"
         const val KEY_LAST_PATH = "last_path"
         const val KEY_BOOKMARKS = "bookmarks"
+        const val KEY_ROOT = "root_enabled"
     }
 }
