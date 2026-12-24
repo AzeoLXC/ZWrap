@@ -1510,16 +1510,17 @@ fun ZWrapApp(
                                             .padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(
-                                            if (entry.isDirectory) FolderVector else FileVector,
-                                            contentDescription = null,
-                                            tint = if (entry.isDirectory) {
-                                                Color(0xFFFFA726)
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.size(28.dp)
-                                        )
+                                        if (entry.isDirectory) {
+                                            FolderWithEmblem(
+                                                entry.path.substringAfterLast('/'),
+                                                32.dp
+                                            )
+                                        } else {
+                                            FilePackIcon(
+                                                entry.path.substringAfterLast('/'),
+                                                32.dp
+                                            )
+                                        }
                                         Spacer(Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
@@ -1696,23 +1697,7 @@ fun ZWrapApp(
                     if (entry.isDirectory) {
                         FolderWithEmblem(entry.name, 44.dp)
                     } else {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                FileVector,
-                                contentDescription = null,
-                                tint = fileTypeColor(entry.extension),
-                                modifier = Modifier.size(44.dp)
-                            )
-                            if (entry.extension.isNotEmpty()) {
-                                Text(
-                                    entry.extension.take(4).uppercase(),
-                                    color = Color.White,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(top = 8.dp)
-                                )
-                            }
-                        }
+                        FilePackIcon(entry.name, 44.dp)
                     }
                     Spacer(Modifier.width(14.dp))
                     Column {
@@ -2689,20 +2674,6 @@ private val FolderVector: ImageVector
         }
     }.build()
 
-private val FileVector: ImageVector
-    get() = ImageVector.Builder(
-        name = "File", defaultWidth = 24.dp, defaultHeight = 24.dp,
-        viewportWidth = 24f, viewportHeight = 24f
-    ).apply {
-        path(fill = androidx.compose.ui.graphics.SolidColor(Color.Black)) {
-            moveTo(6f, 2f)
-            horizontalLineTo(15f)
-            lineTo(20f, 7f)
-            verticalLineTo(22f)
-            horizontalLineTo(6f)
-            close()
-        }
-    }.build()
 
 private fun toggle(selection: Set<String>, entry: FileEntry): Set<String> {
     val path = entry.file.absolutePath
@@ -2908,36 +2879,24 @@ private fun FabPill(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 @Composable
 private fun FolderWithEmblem(name: String, size: androidx.compose.ui.unit.Dp) {
-    val emblem = when (name.lowercase()) {
-        "android" -> "\u25CD"
-        "dcim" -> "\u25C9"
-        "download", "downloads" -> "\u2193"
-        "documents" -> "\u2261"
-        "music" -> "\u266A"
-        "movies" -> "\u25B6"
-        "pictures" -> "\u25A6"
-        "notifications" -> "\u25CF"
-        "alarms" -> "\u25F7"
-        "podcasts" -> "\u25CE"
-        else -> null
-    }
-    Box(contentAlignment = Alignment.Center) {
-        Icon(
-            FolderVector,
-            contentDescription = null,
-            tint = Color(0xFFF5A83D),
-            modifier = Modifier.size(size)
-        )
-        if (emblem != null) {
-            Text(
-                emblem,
-                color = Color(0xFF7A4A12),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-    }
+    Image(
+        painter = painterResource(
+            ZWrapIconResolver.resolveFolder(name).drawableRes
+        ),
+        contentDescription = null,
+        modifier = Modifier.size(size)
+    )
+}
+
+@Composable
+private fun FilePackIcon(name: String, size: androidx.compose.ui.unit.Dp) {
+    Image(
+        painter = painterResource(
+            ZWrapIconResolver.resolveFile(name).drawableRes
+        ),
+        contentDescription = null,
+        modifier = Modifier.size(size)
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -2981,23 +2940,7 @@ private fun EntryRow(
             } else if (entry.isDirectory) {
                 FolderWithEmblem(entry.name, 44.dp)
             } else {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        FileVector,
-                        contentDescription = null,
-                        tint = fileTypeColor(entry.extension),
-                        modifier = Modifier.size(44.dp)
-                    )
-                    if (entry.extension.isNotEmpty()) {
-                        Text(
-                            entry.extension.take(4).uppercase(),
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                    }
-                }
+                FilePackIcon(entry.name, 44.dp)
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -3077,12 +3020,7 @@ private fun EntryGridCell(
             } else if (entry.isDirectory) {
                 FolderWithEmblem(entry.name, 44.dp)
             } else {
-                Icon(
-                    FileVector,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(40.dp)
-                )
+                FilePackIcon(entry.name, 44.dp)
             }
         }
         Text(
@@ -3104,11 +3042,10 @@ private fun ParentRow(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(modifier = Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-            Icon(
-                FolderVector,
+            Image(
+                painter = painterResource(R.drawable.ic_folder_default),
                 contentDescription = "Up",
-                tint = Color(0xFFFFA726),
-                modifier = Modifier.size(52.dp)
+                modifier = Modifier.size(48.dp)
             )
             Text(
                 "↑",
@@ -3132,16 +3069,11 @@ private fun SafRow(name: String, isDirectory: Boolean, size: Long, onClick: () -
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            if (isDirectory) FolderVector else FileVector,
-            contentDescription = null,
-            tint = if (isDirectory) {
-                Color(0xFFFFA726)
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.size(32.dp)
-        )
+        if (isDirectory) {
+            FolderWithEmblem(name, 36.dp)
+        } else {
+            FilePackIcon(name, 36.dp)
+        }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -3187,16 +3119,3 @@ private fun NameDialog(
     )
 }
 
-private fun fileTypeColor(extension: String): Color = when (extension.lowercase()) {
-    "apk", "apks", "xapk" -> Color(0xFF66BB6A)
-    "zip", "7z", "rar", "tar", "gz", "bz2", "xz", "zst", "lz4", "iso" -> Color(0xFFFFB74D)
-    "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic" -> Color(0xFFBA68C8)
-    "mp3", "flac", "wav", "ogg", "m4a", "aac" -> Color(0xFF4FC3F7)
-    "mp4", "mkv", "avi", "mov", "webm" -> Color(0xFFE57373)
-    "pdf" -> Color(0xFFEF5350)
-    "doc", "docx", "odt", "rtf" -> Color(0xFF64B5F6)
-    "xls", "xlsx", "csv", "ods" -> Color(0xFF81C784)
-    "ppt", "pptx", "odp" -> Color(0xFFFF8A65)
-    "txt", "md", "log", "json", "xml" -> Color(0xFFB0BEC5)
-    else -> Color(0xFF90A4AE)
-}
