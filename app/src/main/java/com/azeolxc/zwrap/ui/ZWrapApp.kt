@@ -64,6 +64,7 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -136,6 +137,7 @@ fun ZWrapApp() {
     }
     var entries by remember { mutableStateOf<List<FileEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
     var selection by remember { mutableStateOf<Set<String>>(emptySet()) }
     var clipboard by remember { mutableStateOf<ClipboardState?>(null) }
     var sortMode by remember { mutableStateOf(prefs.sortMode) }
@@ -1083,6 +1085,18 @@ fun ZWrapApp() {
                         )
                     }
                     viewMode == ViewMode.GRID -> {
+                        PullToRefreshBox(
+                            isRefreshing = refreshing,
+                            onRefresh = {
+                                refreshing = true
+                                scope.launch {
+                                    volumes = listStorageVolumes(context)
+                                    loadEntries()
+                                    refreshing = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        ) {
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(96.dp),
                             modifier = Modifier.fillMaxSize()
@@ -1105,8 +1119,21 @@ fun ZWrapApp() {
                                 )
                             }
                         }
+                        }
                     }
                     else -> {
+                        PullToRefreshBox(
+                            isRefreshing = refreshing,
+                            onRefresh = {
+                                refreshing = true
+                                scope.launch {
+                                    volumes = listStorageVolumes(context)
+                                    loadEntries()
+                                    refreshing = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        ) {
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
                             if (searchQuery.isNullOrBlank() &&
                                 currentDir.parentFile != null &&
@@ -1141,6 +1168,7 @@ fun ZWrapApp() {
                                     onLongClick = { contextEntry = entry }
                                 )
                             }
+                        }
                         }
                     }
                 }
