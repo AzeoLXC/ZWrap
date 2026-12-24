@@ -199,7 +199,14 @@ jobs:
           done
           response="$(curl -sS -X POST "https://api.telegram.org/bot${TG_BOT_API}/sendMediaGroup" \
             -F "chat_id=${TG_CHANNEL_ID}" -F "media=${media}" "${args[@]}")"
-          echo "$response" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("Telegram upload ok:", d.get("ok")); sys.exit(0 if d.get("ok") else 1)'
+          echo "$response" | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)
+          print("Telegram upload ok:", d.get("ok"))
+          if not d.get("ok"):
+              print("::error title=Telegram upload::", d.get("error_code"), d.get("description"))
+              sys.exit(1)
+          '
 
   engine-test:
     name: Engine instrumented test
