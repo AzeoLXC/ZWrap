@@ -9,6 +9,15 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,7 +63,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -98,6 +106,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -929,12 +941,9 @@ fun ZWrapApp(
                                     IconButton(onClick = { showViewMenu = true }) {
                                         Icon(SortVector, contentDescription = "View and sort")
                                     }
-                                    DropdownMenu(
+                                    SpringMenu(
                                         expanded = showViewMenu,
-                                        onDismissRequest = { showViewMenu = false },
-                                        containerColor = MaterialTheme.colorScheme
-                                            .surfaceContainerHigh,
-                                        shape = RoundedCornerShape(20.dp)
+                                        onDismissRequest = { showViewMenu = false }
                                     ) {
                                         Column(
                                             modifier = Modifier
@@ -1103,12 +1112,11 @@ fun ZWrapApp(
                                             contentDescription = "More"
                                         )
                                     }
-                                    DropdownMenu(
+                                    SpringMenu(
                                         expanded = showOverflowMenu,
-                                        onDismissRequest = { showOverflowMenu = false },
-                                        containerColor = MaterialTheme.colorScheme
-                                            .surfaceContainerHigh,
-                                        shape = RoundedCornerShape(20.dp)
+                                        onDismissRequest = {
+                                            showOverflowMenu = false
+                                        }
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Multi-select") },
@@ -1416,7 +1424,24 @@ fun ZWrapApp(
             floatingActionButton = {
                 if (safTree == null && selection.isEmpty()) {
                     Column(horizontalAlignment = Alignment.End) {
-                        if (fabExpanded) {
+                        AnimatedVisibility(
+                            visible = fabExpanded,
+                            enter = fadeIn(tween(160)) + slideInVertically(
+                                spring(dampingRatio = 0.72f, stiffness = 380f)
+                            ) { it / 3 } + scaleIn(
+                                spring(dampingRatio = 0.72f, stiffness = 380f),
+                                initialScale = 0.85f,
+                                transformOrigin = TransformOrigin(1f, 1f)
+                            ),
+                            exit = fadeOut(tween(120)) + slideOutVertically(
+                                tween(140)
+                            ) { it / 4 } + scaleOut(
+                                tween(140),
+                                targetScale = 0.9f,
+                                transformOrigin = TransformOrigin(1f, 1f)
+                            )
+                        ) {
+                            Column(horizontalAlignment = Alignment.End) {
                             FabPill(FolderVector, "New Folder") {
                                 fabExpanded = false
                                 dialogText = ""
@@ -1436,6 +1461,7 @@ fun ZWrapApp(
                                 dialog = "create-archive"
                             }
                             Spacer(Modifier.height(12.dp))
+                            }
                         }
                         FloatingActionButton(
                             onClick = { fabExpanded = !fabExpanded },
@@ -2696,6 +2722,55 @@ private fun toggle(selection: Set<String>, entry: FileEntry): Set<String> {
 }
 
 
+
+@Composable
+private fun SpringMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    if (!expanded) return
+    var shown by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { shown = true }
+    val close = {
+        shown = false
+        scope.launch {
+            kotlinx.coroutines.delay(150)
+            onDismissRequest()
+        }
+    }
+    Popup(
+        alignment = Alignment.TopEnd,
+        offset = IntOffset(0, 10),
+        onDismissRequest = close,
+        properties = PopupProperties(focusable = true)
+    ) {
+        AnimatedVisibility(
+            visible = shown,
+            enter = fadeIn(tween(150)) + scaleIn(
+                spring(dampingRatio = 0.72f, stiffness = 380f),
+                initialScale = 0.82f,
+                transformOrigin = TransformOrigin(1f, 0f)
+            ),
+            exit = fadeOut(tween(120)) + scaleOut(
+                tween(140),
+                targetScale = 0.9f,
+                transformOrigin = TransformOrigin(1f, 0f)
+            )
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 12.dp
+            ) {
+                Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                    content()
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun MenuSectionLabel(text: String) {
