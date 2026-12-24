@@ -31,9 +31,6 @@ android {
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
-        }
     }
 
 
@@ -41,22 +38,23 @@ android {
     productFlavors {
         create("arm64") {
             dimension = "abi"
-            ndk { abiFilters.clear(); abiFilters += "arm64-v8a" }
+            ndk { abiFilters += "arm64-v8a" }
         }
         create("armv7") {
             dimension = "abi"
-            ndk { abiFilters.clear(); abiFilters += "armeabi-v7a" }
+            ndk { abiFilters += "armeabi-v7a" }
         }
         create("x8664") {
             dimension = "abi"
-            ndk { abiFilters.clear(); abiFilters += "x86_64" }
+            ndk { abiFilters += "x86_64" }
         }
         create("x86") {
             dimension = "abi"
-            ndk { abiFilters.clear(); abiFilters += "x86" }
+            ndk { abiFilters += "x86" }
         }
         create("universal") {
             dimension = "abi"
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") }
         }
     }
 
