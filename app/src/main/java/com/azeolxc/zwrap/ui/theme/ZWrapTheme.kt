@@ -13,11 +13,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF6C5CE7),
+    primary = Color(0xFF6351C7),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFE3DEFF),
     onPrimaryContainer = Color(0xFF1D1445),
-    secondary = Color(0xFFF5A83D),
+    secondary = Color(0xFFF3B85C),
     background = Color(0xFFF5F5F8),
     surface = Color(0xFFF5F5F8),
     surfaceContainer = Color(0xFFECEAF6),
@@ -31,13 +31,13 @@ private val LightColors = lightColorScheme(
 // 2026 redesign palette: deep navy surfaces, indigo actions,
 // orange folders.
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF8B7CF0),
+    primary = Color(0xFF8C85F2),
     onPrimary = Color.White,
     primaryContainer = Color(0xFF342B5E),
     onPrimaryContainer = Color(0xFFE6E1FF),
-    secondary = Color(0xFFF5A83D),
-    background = Color(0xFF0E111B),
-    surface = Color(0xFF0E111B),
+    secondary = Color(0xFFF3B85C),
+    background = Color(0xFF0B0F17),
+    surface = Color(0xFF0B0F17),
     surfaceContainer = Color(0xFF1A2032),
     surfaceContainerLow = Color(0xFF141927),
     surfaceContainerHigh = Color(0xFF20273C),
