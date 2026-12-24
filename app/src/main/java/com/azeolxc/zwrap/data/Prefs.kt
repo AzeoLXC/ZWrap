@@ -40,7 +40,7 @@ class Prefs(context: Context) {
 "))
             .apply()
 
-    private companion object {
+    companion object {
         const val KEY_SORT = "sort_mode"
         const val KEY_SORT_DESC = "sort_descending"
         const val KEY_VIEW = "view_mode"
