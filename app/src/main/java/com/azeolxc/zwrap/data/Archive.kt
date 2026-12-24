@@ -30,7 +30,6 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
     var size = 0L
     var folder = false
     var modified = ""
-    var inEntries = false
 
     fun flush() {
         val p = path
@@ -42,11 +41,9 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
 
     for (rawLine in output.lineSequence()) {
         val line = rawLine.trim()
-        if (line.startsWith("----------")) {
-            inEntries = true
-            continue
-        }
-        if (!inEntries) continue
+        // With -ba the listing has no header block or separator;
+        // entries start directly with Path lines.
+        if (line.startsWith("----------")) continue
         when {
             line.startsWith("Path = ") -> {
                 flush()
@@ -56,6 +53,12 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
                 size = line.removePrefix("Size = ").trim().toLongOrNull() ?: 0L
             line.startsWith("Folder = ") ->
                 folder = line.removePrefix("Folder = ").trim() == "+"
+            line.startsWith("Directory = ") ->
+                folder = line.removePrefix("Directory = ").trim() == "+"
+            line.startsWith("Attributes = ") ->
+                if (line.removePrefix("Attributes = ").trim().startsWith("D")) {
+                    folder = true
+                }
             line.startsWith("Modified = ") ->
                 modified = line.removePrefix("Modified = ").trim()
             line.isEmpty() -> flush()
@@ -166,6 +169,8 @@ object ArchiveEngine {
         }
     }
 
+    private val streamFormats = setOf("gzip", "bzip2", "xz", "zstd")
+
     fun create(
         sources: List<File>,
         output: File,
@@ -176,6 +181,119 @@ object ArchiveEngine {
         splitMegabytes: Int?,
         deleteSources: Boolean
     ): Result<File> {
+        if (format in streamFormats) {
+            return createStream(
+                sources, output, format, level, password,
+                splitMegabytes, deleteSources
+            )
+        }
+        if (format == "tar" && !password.isNullOrEmpty()) {
+            return Result.failure(
+                IllegalStateException("tar does not support passwords")
+            )
+        }
+        val result = runCreate(
+            sources, output, format, level, password,
+            encryptHeaders, splitMegabytes, deleteSources
+        )
+        return if (result.isSuccess) {
+            Result.success(output)
+        } else {
+            Result.failure(
+                IllegalStateException(
+                    result.output.lineSequence().lastOrNull { it.isNotBlank() }
+                        ?: "Archive creation failed"
+                )
+            )
+        }
+    }
+
+    /**
+     * gzip/bzip2/xz/zstd compress a single stream, so several files or a
+     * folder go through a temporary tar first and land as name.tar.<ext>.
+     */
+    private fun createStream(
+        sources: List<File>,
+        output: File,
+        format: String,
+        level: Int,
+        password: String?,
+        splitMegabytes: Int?,
+        deleteSources: Boolean
+    ): Result<File> {
+        if (!password.isNullOrEmpty()) {
+            return Result.failure(
+                IllegalStateException("$format does not support passwords")
+            )
+        }
+        val streamLevel = level.coerceIn(1, 9)
+        val singleFile = sources.size == 1 && sources.first().isFile
+        if (singleFile) {
+            val result = runCreate(
+                sources, output, format, streamLevel, null,
+                false, splitMegabytes, deleteSources
+            )
+            return if (result.isSuccess) {
+                Result.success(output)
+            } else {
+                Result.failure(
+                    IllegalStateException(
+                        result.output.lineSequence().lastOrNull { it.isNotBlank() }
+                            ?: "Archive creation failed"
+                    )
+                )
+            }
+        }
+        val parent = output.parentFile ?: File(".")
+        val base = output.name.substringBeforeLast('.')
+        val tarFile = File(parent, "$base.tar")
+        if (tarFile.exists()) {
+            return Result.failure(
+                IllegalStateException("${tarFile.name} already exists")
+            )
+        }
+        val tarResult = runCreate(
+            sources, tarFile, "tar", 0, null, false, null, false
+        )
+        if (!tarResult.isSuccess) {
+            tarFile.delete()
+            return Result.failure(
+                IllegalStateException(
+                    tarResult.output.lineSequence().lastOrNull { it.isNotBlank() }
+                        ?: "Archive creation failed"
+                )
+            )
+        }
+        val finalOutput = File(parent, "${tarFile.name}.${output.extension}")
+        val result = runCreate(
+            listOf(tarFile), finalOutput, format, streamLevel, null,
+            false, splitMegabytes, true
+        )
+        if (!result.isSuccess) {
+            tarFile.delete()
+            return Result.failure(
+                IllegalStateException(
+                    result.output.lineSequence().lastOrNull { it.isNotBlank() }
+                        ?: "Archive creation failed"
+                )
+            )
+        }
+        if (deleteSources) {
+            sources.forEach { it.deleteRecursively() }
+        }
+        return Result.success(finalOutput)
+    }
+
+    private fun runCreate(
+        sources: List<File>,
+        output: File,
+        format: String,
+        level: Int,
+        password: String?,
+        encryptHeaders: Boolean,
+        splitMegabytes: Int?,
+        deleteSources: Boolean
+    ): SevenZip.Result {
         val args = mutableListOf("a", "-t$format", "-mx=$level", "-y")
         if (!password.isNullOrEmpty()) {
             args += "-p$password"
@@ -188,16 +306,6 @@ object ArchiveEngine {
         if (deleteSources) args += "-sdel"
         args += output.absolutePath
         sources.forEach { args += it.absolutePath }
-        val result = SevenZip.run(args)
-        return if (result.isSuccess) {
-            Result.success(output)
-        } else {
-            Result.failure(
-                IllegalStateException(
-                    result.output.lineSequence().lastOrNull { it.isNotBlank() }
-                        ?: "Archive creation failed"
-                )
-            )
-        }
+        return SevenZip.run(args)
     }
 }
