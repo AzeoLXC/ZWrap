@@ -145,6 +145,7 @@ fun ZWrapApp() {
     var viewMode by remember { mutableStateOf(prefs.viewMode) }
     var showHidden by remember { mutableStateOf(prefs.showHidden) }
     var bookmarks by remember { mutableStateOf(prefs.bookmarks) }
+    var rootEnabled by remember { mutableStateOf(prefs.rootEnabled) }
     var searchQuery by remember { mutableStateOf<String?>(null) }
     var hasAccess by remember { mutableStateOf(hasAllFilesAccess()) }
     var safTree by remember { mutableStateOf<Uri?>(null) }
@@ -435,6 +436,30 @@ fun ZWrapApp() {
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
+                if (rootEnabled) {
+                    NavigationDrawerItem(
+                        icon = { Icon(FolderVector, contentDescription = null) },
+                        label = {
+                            Column {
+                                Text("Root")
+                                Text(
+                                    "/",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
+                        selected = safTree == null && currentDir.absolutePath == "/",
+                        onClick = { navigateTo(File("/")) },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = NavigationDrawerItemDefaults.colors(
+                            selectedContainerColor = Color(0xFF3A4566),
+                            selectedTextColor = Color.White,
+                            selectedIconColor = Color.White
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 val shortcuts = listOf(
                     "Download" to Environment.DIRECTORY_DOWNLOADS,
@@ -711,6 +736,47 @@ fun ZWrapApp() {
                                                 createPassword = ""
                                                 dialog = "create-archive"
                                                 showOverflowMenu = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    if (rootEnabled) {
+                                                        "Disable root"
+                                                    } else {
+                                                        "Enable root"
+                                                    }
+                                                )
+                                            },
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                if (rootEnabled) {
+                                                    rootEnabled = false
+                                                    prefs.rootEnabled = false
+                                                } else {
+                                                    scope.launch {
+                                                        val granted = withContext(Dispatchers.IO) {
+                                                            runCatching {
+                                                                val process = ProcessBuilder(
+                                                                    "su", "-c", "id"
+                                                                ).redirectErrorStream(true).start()
+                                                                val output = process.inputStream
+                                                                    .bufferedReader().readText()
+                                                                process.waitFor() == 0 &&
+                                                                    output.contains("uid=0")
+                                                            }.getOrDefault(false)
+                                                        }
+                                                        rootEnabled = granted
+                                                        prefs.rootEnabled = granted
+                                                        snackbar.showSnackbar(
+                                                            if (granted) {
+                                                                "Root enabled"
+                                                            } else {
+                                                                "Root access denied or unavailable"
+                                                            }
+                                                        )
+                                                    }
+                                                }
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1016,7 +1082,7 @@ fun ZWrapApp() {
                                             if (entry.isDirectory) FolderVector else FileVector,
                                             contentDescription = null,
                                             tint = if (entry.isDirectory) {
-                                                Color(0xFFEF6C00)
+                                                Color(0xFFFFA726)
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
                                             },
@@ -1112,7 +1178,7 @@ fun ZWrapApp() {
                                         if (entry.isDirectory) {
                                             currentDir = entry.file
                                         } else {
-                                            selection = toggle(selection, entry)
+                                            contextEntry = entry
                                         }
                                     },
                                     onLongClick = { contextEntry = entry }
@@ -1159,10 +1225,8 @@ fun ZWrapApp() {
                                             selection = toggle(selection, entry)
                                         } else if (entry.isDirectory) {
                                             currentDir = entry.file
-                                        } else if (isArchive(entry.file)) {
-                                            openArchive(entry.file)
                                         } else {
-                                            openFile(entry.file)
+                                            contextEntry = entry
                                         }
                                     },
                                     onLongClick = { contextEntry = entry }
@@ -1204,6 +1268,11 @@ fun ZWrapApp() {
                 }
                 if (!entry.isDirectory && entry.extension.equals("apk", true)) {
                     item("Install") { openFile(entry.file) }
+                }
+                if (!entry.isDirectory && !isArchive(entry.file) &&
+                    !entry.extension.equals("apk", true)
+                ) {
+                    item("Open") { openFile(entry.file) }
                 }
                 if (!entry.isDirectory && isArchive(entry.file)) {
                     item("View") { openArchive(entry.file) }
@@ -1294,7 +1363,9 @@ fun ZWrapApp() {
                 text = {
                     Text(
                         "Archive manager and file browser. Create and " +
-                            "extract 7z, zip, tar, rar and more, fully offline."
+                            "extract 7z, zip, tar, rar and more, fully offline.\n\n" +
+                            "Author: AzeoLXC\nVersion: " +
+                            com.azeolxc.zwrap.BuildConfig.VERSION_NAME
                     )
                 },
                 confirmButton = {
@@ -1730,12 +1801,12 @@ private fun EntryRow(
                 }
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 8.dp, vertical = if (compact) 4.dp else 6.dp),
+            .padding(horizontal = 8.dp, vertical = if (compact) 2.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(50.dp)
                 .clickable { onIconClick() },
             contentAlignment = Alignment.Center
         ) {
@@ -1750,7 +1821,7 @@ private fun EntryRow(
                     FolderVector,
                     contentDescription = null,
                     tint = Color(0xFFFFA726),
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(44.dp)
                 )
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1777,7 +1848,7 @@ private fun EntryRow(
                 entry.name,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                fontSize = 17.sp
+                fontSize = 16.sp
             )
             if (!compact) {
                 Text(
@@ -1842,7 +1913,7 @@ private fun EntryGridCell(
                 Icon(
                     FolderVector,
                     contentDescription = null,
-                    tint = Color(0xFFEF6C00),
+                    tint = Color(0xFFFFA726),
                     modifier = Modifier.size(44.dp)
                 )
             } else {
@@ -1905,7 +1976,7 @@ private fun SafRow(name: String, isDirectory: Boolean, size: Long, onClick: () -
             if (isDirectory) FolderVector else FileVector,
             contentDescription = null,
             tint = if (isDirectory) {
-                Color(0xFFEF6C00)
+                Color(0xFFFFA726)
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
