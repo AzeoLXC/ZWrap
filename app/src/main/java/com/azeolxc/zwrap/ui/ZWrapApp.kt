@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -881,7 +880,7 @@ fun ZWrapApp(
                                         modifier = Modifier
                                             .align(Alignment.CenterStart)
                                             .width(32.dp)
-                                            .fillMaxHeight()
+                                            .height(40.dp)
                                             .background(
                                                 Brush.horizontalGradient(
                                                     listOf(pillColor, Color.Transparent)
@@ -894,7 +893,7 @@ fun ZWrapApp(
                                         modifier = Modifier
                                             .align(Alignment.CenterEnd)
                                             .width(32.dp)
-                                            .fillMaxHeight()
+                                            .height(40.dp)
                                             .background(
                                                 Brush.horizontalGradient(
                                                     listOf(Color.Transparent, pillColor)
