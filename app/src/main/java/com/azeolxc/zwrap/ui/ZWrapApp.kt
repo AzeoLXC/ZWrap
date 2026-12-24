@@ -687,9 +687,12 @@ fun ZWrapApp(
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            titleContentColor = Color.White,
-                            navigationIconContentColor = Color.White,
-                            actionIconContentColor = Color.White
+                            titleContentColor =
+                                MaterialTheme.colorScheme.onSurface,
+                            navigationIconContentColor =
+                                MaterialTheme.colorScheme.onSurface,
+                            actionIconContentColor =
+                                MaterialTheme.colorScheme.onSurface
                         ),
                         navigationIcon = {
                             Row {
@@ -756,7 +759,7 @@ fun ZWrapApp(
                                         if (searchQuery.isNullOrEmpty()) {
                                             Text(
                                                 "Search in this folder...",
-                                                color = Color(0xFF8E97B0),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 fontSize = 15.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -767,11 +770,12 @@ fun ZWrapApp(
                                             onValueChange = { searchQuery = it },
                                             singleLine = true,
                                             textStyle = androidx.compose.ui.text.TextStyle(
-                                                color = Color.White,
+                                                color = MaterialTheme.colorScheme
+                                                    .onSurface,
                                                 fontSize = 15.sp
                                             ),
                                             cursorBrush = androidx.compose.ui.graphics.SolidColor(
-                                                Color.White
+                                                MaterialTheme.colorScheme.primary
                                             ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -782,7 +786,8 @@ fun ZWrapApp(
                                         Icon(
                                             Icons.Filled.Close,
                                             contentDescription = "Close search",
-                                            tint = Color.White,
+                                            tint = MaterialTheme.colorScheme
+                                                .onSurface,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -1437,9 +1442,13 @@ fun ZWrapApp(
                             containerColor = if (fabExpanded) {
                                 MaterialTheme.colorScheme.surfaceContainerHighest
                             } else {
-                                Color(0xFF6C5CE7)
+                                MaterialTheme.colorScheme.primary
                             },
-                            contentColor = Color.White,
+                            contentColor = if (fabExpanded) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                Color.White
+                            },
                             shape = RoundedCornerShape(18.dp)
                         ) {
                             Icon(
