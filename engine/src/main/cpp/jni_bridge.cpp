@@ -109,3 +109,84 @@ Java_com_azeolxc_zwrap_engine_SevenZip_nativeRun(
         result, 1, env->NewStringUTF(run.output.c_str()));
     return result;
 }
+
+// zstd compression: upstream 7-Zip bundles only the decoder, so this
+// streams one file through the official zstd library instead.
+#include <zstd.h>
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_azeolxc_zwrap_engine_SevenZip_nativeCompressZstd(
+    JNIEnv *env, jobject /*thiz*/, jstring inputPath, jstring outputPath,
+    jint level) {
+    const char *inputUtf = env->GetStringUTFChars(inputPath, nullptr);
+    const char *outputUtf = env->GetStringUTFChars(outputPath, nullptr);
+    std::string input = inputUtf != nullptr ? inputUtf : "";
+    std::string output = outputUtf != nullptr ? outputUtf : "";
+    if (inputUtf != nullptr) env->ReleaseStringUTFChars(inputPath, inputUtf);
+    if (outputUtf != nullptr) env->ReleaseStringUTFChars(outputPath, outputUtf);
+
+    auto fail = [env](const std::string &message) {
+        return env->NewStringUTF(message.c_str());
+    };
+
+    FILE *in = fopen(input.c_str(), "rb");
+    if (in == nullptr) return fail("Could not open input file");
+    FILE *out = fopen(output.c_str(), "wb");
+    if (out == nullptr) {
+        fclose(in);
+        return fail("Could not create output file");
+    }
+    ZSTD_CCtx *ctx = ZSTD_createCCtx();
+    if (ctx == nullptr) {
+        fclose(in);
+        fclose(out);
+        return fail("Could not create zstd compressor");
+    }
+    fseeko(in, 0, SEEK_END);
+    const off_t inputSize = ftello(in);
+    fseeko(in, 0, SEEK_SET);
+    ZSTD_CCtx_setParameter(ctx, ZSTD_c_compressionLevel, level);
+    ZSTD_CCtx_setParameter(ctx, ZSTD_c_checksumFlag, 1);
+    if (inputSize >= 0) {
+        ZSTD_CCtx_setPledgedSrcSize(
+            ctx, static_cast<unsigned long long>(inputSize));
+    }
+
+    std::vector<char> inBuffer(ZSTD_CStreamInSize());
+    std::vector<char> outBuffer(ZSTD_CStreamOutSize());
+    std::string error;
+    bool done = false;
+    while (!done && error.empty()) {
+        const size_t read = fread(inBuffer.data(), 1, inBuffer.size(), in);
+        const bool last = read < inBuffer.size();
+        if (last && ferror(in)) {
+            error = "Could not read input file";
+            break;
+        }
+        ZSTD_inBuffer inBuf{inBuffer.data(), read, 0};
+        const ZSTD_EndDirective mode = last ? ZSTD_e_end : ZSTD_e_continue;
+        do {
+            ZSTD_outBuffer outBuf{outBuffer.data(), outBuffer.size(), 0};
+            const size_t ret = ZSTD_compressStream2(ctx, &outBuf, &inBuf, mode);
+            if (ZSTD_isError(ret)) {
+                error = ZSTD_getErrorName(ret);
+                break;
+            }
+            if (outBuf.pos > 0 &&
+                fwrite(outBuffer.data(), 1, outBuf.pos, out) != outBuf.pos) {
+                error = "Could not write output file";
+                break;
+            }
+            done = last && ret == 0;
+        } while (inBuf.pos < inBuf.size || (last && !done));
+    }
+    ZSTD_freeCCtx(ctx);
+    fclose(in);
+    if (fclose(out) != 0 && error.empty()) {
+        error = "Could not write output file";
+    }
+    if (!error.empty()) {
+        remove(output.c_str());
+    }
+    return fail(error);
+}
