@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -56,6 +57,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
@@ -67,6 +70,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -85,6 +89,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.azeolxc.zwrap.data.ArchiveEngine
@@ -96,7 +101,6 @@ import com.azeolxc.zwrap.data.Prefs
 import com.azeolxc.zwrap.data.SortMode
 import com.azeolxc.zwrap.data.StorageVolumeInfo
 import com.azeolxc.zwrap.data.ViewMode
-import com.azeolxc.zwrap.data.breadcrumbSegments
 import com.azeolxc.zwrap.data.formatDate
 import com.azeolxc.zwrap.data.formatSize
 import com.azeolxc.zwrap.data.hasAllFilesAccess
@@ -143,6 +147,9 @@ fun ZWrapApp() {
     var safEntries by remember { mutableStateOf<List<SafEntry>>(emptyList()) }
 
     var showViewMenu by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var contextEntry by remember { mutableStateOf<FileEntry?>(null) }
+    var searchFilter by remember { mutableStateOf<String?>(null) }
     var fabExpanded by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<String?>(null) }
     var dialogEntry by remember { mutableStateOf<FileEntry?>(null) }
@@ -194,11 +201,29 @@ fun ZWrapApp() {
                 FileRepository.search(currentDir, query, showHidden)
             }
         }
-        entries = sortEntries(loaded, sortMode, sortDescending)
+        val filtered = when (searchFilter) {
+            "Folder" -> loaded.filter { it.isDirectory }
+            "APK" -> loaded.filter { it.extension == "apk" }
+            "Archive" -> loaded.filter { !it.isDirectory && isArchive(it.file) }
+            "Audio" -> loaded.filter {
+                it.extension in setOf("mp3", "flac", "ogg", "wav", "m4a", "aac")
+            }
+            "Document" -> loaded.filter {
+                it.extension in setOf("pdf", "doc", "docx", "xls", "xlsx", "txt", "md")
+            }
+            "Image" -> loaded.filter {
+                it.extension in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
+            }
+            "Video" -> loaded.filter {
+                it.extension in setOf("mp4", "mkv", "avi", "mov", "webm")
+            }
+            else -> loaded
+        }
+        entries = sortEntries(filtered, sortMode, sortDescending)
         loading = false
     }
 
-    LaunchedEffect(currentDir, sortMode, sortDescending, showHidden, searchQuery) {
+    LaunchedEffect(currentDir, sortMode, sortDescending, showHidden, searchQuery, searchFilter) {
         selection = emptySet()
         prefs.lastPath = currentDir.absolutePath
         loadEntries()
@@ -462,9 +487,27 @@ fun ZWrapApp() {
             topBar = {
                 Column {
                     TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color(0xFF252D42),
+                            titleContentColor = Color.White,
+                            navigationIconContentColor = Color.White,
+                            actionIconContentColor = Color.White
+                        ),
                         navigationIcon = {
-                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                                Icon(Icons.Filled.Menu, contentDescription = "Locations")
+                            IconButton(onClick = {
+                                val parent = currentDir.parentFile
+                                if (safTree == null && parent != null &&
+                                    volumes.none { it.path == currentDir.absolutePath }
+                                ) {
+                                    currentDir = parent
+                                } else {
+                                    scope.launch { drawerState.open() }
+                                }
+                            }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Up"
+                                )
                             }
                         },
                         title = {
@@ -473,16 +516,27 @@ fun ZWrapApp() {
                             } else if (safTree != null) {
                                 Text(safStack.lastOrNull()?.second ?: "SAF folder")
                             } else {
-                                Text(
-                                    volumes.firstOrNull {
-                                        it.path == currentDir.absolutePath
-                                    }?.label
-                                        ?: currentDir.name.ifBlank {
+                                Column(
+                                    modifier = Modifier.clickable {
+                                        scope.launch { drawerState.open() }
+                                    }
+                                ) {
+                                    Text(
+                                        currentDir.name.ifBlank {
                                             currentDir.absolutePath
                                         },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                        fontSize = 20.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        currentDir.parent ?: "",
+                                        fontSize = 14.sp,
+                                        color = Color(0xFFB9C0D4),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         },
                         actions = {
@@ -498,7 +552,7 @@ fun ZWrapApp() {
                                 }
                                 Box {
                                     IconButton(onClick = { showViewMenu = true }) {
-                                        Icon(Icons.Filled.MoreVert, contentDescription = "View and sort")
+                                        Icon(Icons.Filled.List, contentDescription = "View and sort")
                                     }
                                     DropdownMenu(
                                         expanded = showViewMenu,
@@ -582,6 +636,66 @@ fun ZWrapApp() {
                                         }
                                     }
                                 }
+                                Box {
+                                    IconButton(onClick = { showOverflowMenu = true }) {
+                                        Icon(
+                                            Icons.Filled.MoreVert,
+                                            contentDescription = "More"
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = showOverflowMenu,
+                                        onDismissRequest = { showOverflowMenu = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Multi-select") },
+                                            onClick = {
+                                                selection =
+                                                    entries.map { it.file.absolutePath }.toSet()
+                                                showOverflowMenu = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Create folder") },
+                                            onClick = {
+                                                dialogText = ""
+                                                dialog = "new-folder"
+                                                showOverflowMenu = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Create file") },
+                                            onClick = {
+                                                dialogText = ""
+                                                dialog = "new-file"
+                                                showOverflowMenu = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Create archive") },
+                                            onClick = {
+                                                dialogText = "archive"
+                                                createPassword = ""
+                                                dialog = "create-archive"
+                                                showOverflowMenu = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("About") },
+                                            onClick = {
+                                                dialog = "about"
+                                                showOverflowMenu = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Exit") },
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                (context as? android.app.Activity)?.finish()
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
                     )
@@ -595,35 +709,26 @@ fun ZWrapApp() {
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
                         )
-                    } else if (safTree == null) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            breadcrumbSegments(currentDir.absolutePath)
-                                .forEachIndexed { index, (label, path) ->
-                                    if (index > 0) {
-                                        Text(
-                                            "›",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Text(
-                                        label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (path == currentDir.absolutePath) {
-                                            FontWeight.Bold
-                                        } else {
-                                            FontWeight.Normal
-                                        },
-                                        modifier = Modifier
-                                            .clickable { currentDir = File(path) }
-                                            .padding(horizontal = 4.dp, vertical = 4.dp)
-                                    )
-                                }
+                            listOf(
+                                "Folder", "APK", "Archive", "Audio",
+                                "Document", "Image", "Video"
+                            ).forEach { label ->
+                                FilterChip(
+                                    selected = searchFilter == label,
+                                    onClick = {
+                                        searchFilter =
+                                            if (searchFilter == label) null else label
+                                    },
+                                    label = { Text(label) }
+                                )
+                            }
                         }
                     }
                     if (!hasAccess && safTree == null) {
@@ -795,7 +900,11 @@ fun ZWrapApp() {
                             }) { Text("Archive", modifier = Modifier.padding(horizontal = 8.dp)) }
                             Spacer(Modifier.height(8.dp))
                         }
-                        FloatingActionButton(onClick = { fabExpanded = !fabExpanded }) {
+                        FloatingActionButton(
+                            onClick = { fabExpanded = !fabExpanded },
+                            containerColor = Color(0xFF7C86C8),
+                            contentColor = Color.White
+                        ) {
                             Icon(
                                 if (fabExpanded) Icons.Filled.Close else Icons.Filled.Add,
                                 contentDescription = "New"
@@ -961,9 +1070,7 @@ fun ZWrapApp() {
                                             selection = toggle(selection, entry)
                                         }
                                     },
-                                    onLongClick = {
-                                        selection = selection + entry.file.absolutePath
-                                    }
+                                    onLongClick = { contextEntry = entry }
                                 )
                             }
                         }
@@ -1000,9 +1107,7 @@ fun ZWrapApp() {
                                             openFile(entry.file)
                                         }
                                     },
-                                    onLongClick = {
-                                        selection = selection + entry.file.absolutePath
-                                    }
+                                    onLongClick = { contextEntry = entry }
                                 )
                             }
                         }
@@ -1012,7 +1117,129 @@ fun ZWrapApp() {
         }
     }
 
+    contextEntry?.let { entry ->
+        ModalBottomSheet(onDismissRequest = { contextEntry = null }) {
+            Column(modifier = Modifier.padding(bottom = 24.dp)) {
+                Text(
+                    entry.name,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                HorizontalDivider()
+                @Composable
+                fun item(label: String, action: () -> Unit) {
+                    Text(
+                        label,
+                        fontSize = 17.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                contextEntry = null
+                                action()
+                            }
+                            .padding(horizontal = 20.dp, vertical = 14.dp)
+                    )
+                }
+                if (!entry.isDirectory && isArchive(entry.file)) {
+                    item("View") { openArchive(entry.file) }
+                    item("Extract here") {
+                        dialogEntry = entry
+                        extractPassword = ""
+                        dialog = "extract"
+                    }
+                    item("Test") {
+                        busy = "Testing archive"
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                ArchiveEngine.test(entry.file, null)
+                            }
+                            busy = null
+                            launch {
+                                snackbar.showSnackbar(
+                                    if (result.isSuccess) {
+                                        "Integrity OK"
+                                    } else {
+                                        result.exceptionOrNull()?.message
+                                            ?: "Integrity test failed"
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                item("Compress to *.zip") {
+                    selection = setOf(entry.file.absolutePath)
+                    dialogText = entry.name.substringBeforeLast('.')
+                    createFormat = "zip"
+                    createPassword = ""
+                    dialog = "create-archive"
+                }
+                item("Compress to *.7z") {
+                    selection = setOf(entry.file.absolutePath)
+                    dialogText = entry.name.substringBeforeLast('.')
+                    createFormat = "7z"
+                    createPassword = ""
+                    dialog = "create-archive"
+                }
+                item("Compress...") {
+                    selection = setOf(entry.file.absolutePath)
+                    dialogText = entry.name.substringBeforeLast('.')
+                    createPassword = ""
+                    dialog = "create-archive"
+                }
+                item("Copy") {
+                    clipboard = ClipboardState(listOf(entry), move = false)
+                }
+                item("Cut") {
+                    clipboard = ClipboardState(listOf(entry), move = true)
+                }
+                item("Delete") {
+                    selection = setOf(entry.file.absolutePath)
+                    dialog = "delete"
+                }
+                item("Rename") {
+                    dialogEntry = entry
+                    dialogText = entry.name
+                    dialog = "rename"
+                }
+                if (!entry.isDirectory) {
+                    item("Share") { shareFiles(listOf(entry.file)) }
+                }
+                item("Information") {
+                    dialogEntry = entry
+                    dialog = "info"
+                }
+                if (entry.isDirectory) {
+                    item("Add to Favorites") {
+                        if (entry.file.absolutePath !in bookmarks) {
+                            bookmarks = bookmarks + entry.file.absolutePath
+                            prefs.bookmarks = bookmarks
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     when (dialog) {
+        "about" -> {
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text("ZWrap") },
+                text = {
+                    Text(
+                        "Archive manager and file browser. Create and " +
+                            "extract 7z, zip, tar, rar and more, fully offline."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { dialog = null }) { Text("OK") }
+                }
+            )
+        }
         "new-folder", "new-file" -> {
             val isFolder = dialog == "new-folder"
             NameDialog(
@@ -1441,7 +1668,7 @@ private fun EntryRow(
                 }
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
+            .padding(horizontal = 8.dp, vertical = if (compact) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -1457,19 +1684,40 @@ private fun EntryRow(
                     tint = MaterialTheme.colorScheme.primary
                 )
             } else if (entry.isDirectory) {
-                Icon(
-                    FolderVector,
-                    contentDescription = null,
-                    tint = Color(0xFFEF6C00),
-                    modifier = Modifier.size(32.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        FolderVector,
+                        contentDescription = null,
+                        tint = Color(0xFFFFA726),
+                        modifier = Modifier.size(52.dp)
+                    )
+                    val emblem = when (entry.name) {
+                        "Download" -> "↓"
+                        "DCIM", "Pictures" -> "▣"
+                        "Music" -> "♪"
+                        "Movies" -> "▶"
+                        "Documents" -> "▤"
+                        "Android" -> "◆"
+                        "Alarms", "Notifications", "Ringtones" -> "♪"
+                        else -> ""
+                    }
+                    if (emblem.isNotEmpty()) {
+                        Text(
+                            emblem,
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                }
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         FileVector,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(40.dp)
                     )
                     if (entry.extension.isNotEmpty()) {
                         Text(
@@ -1487,7 +1735,7 @@ private fun EntryRow(
                 entry.name,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyLarge
+                fontSize = 17.sp
             )
             if (!compact) {
                 Text(
@@ -1579,18 +1827,26 @@ private fun ParentRow(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(56.dp), contentAlignment = Alignment.Center) {
             Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
+                FolderVector,
                 contentDescription = "Up",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = Color(0xFFFFA726),
+                modifier = Modifier.size(52.dp)
+            )
+            Text(
+                "↑",
+                color = Color(0xFF2E7D32),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 6.dp)
             )
         }
         Spacer(Modifier.width(12.dp))
-        Text("..", style = MaterialTheme.typography.bodyLarge)
+        Text("..", fontSize = 17.sp)
     }
 }
 
