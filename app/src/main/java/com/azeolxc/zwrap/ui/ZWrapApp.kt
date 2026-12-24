@@ -22,6 +22,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,6 +85,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -478,7 +480,7 @@ fun ZWrapApp(
             ModalDrawerSheet(
                 modifier = Modifier.widthIn(max = 300.dp),
                 drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+                drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -702,7 +704,19 @@ fun ZWrapApp(
         }
     ) {
         Scaffold(
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = {
+                SnackbarHost(snackbar) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = MaterialTheme.colorScheme
+                            .surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        actionColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            },
             topBar = {
                 Column {
                     TopAppBar(
@@ -955,7 +969,8 @@ fun ZWrapApp(
                                         onDismissRequest = { showViewMenu = false },
                                         containerColor = MaterialTheme.colorScheme
                                             .surfaceContainerHigh,
-                                        shape = RoundedCornerShape(20.dp)
+                                        shape = RoundedCornerShape(20.dp),
+                                        shadowElevation = 12.dp
                                     ) {
                                         Column(
                                             modifier = Modifier
@@ -1131,7 +1146,8 @@ fun ZWrapApp(
                                         },
                                         containerColor = MaterialTheme.colorScheme
                                             .surfaceContainerHigh,
-                                        shape = RoundedCornerShape(20.dp)
+                                        shape = RoundedCornerShape(20.dp),
+                                        shadowElevation = 12.dp
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Multi-select") },
@@ -1738,7 +1754,18 @@ fun ZWrapApp(
         ModalBottomSheet(
             onDismissRequest = { contextEntry = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 12.dp, bottom = 4.dp)
+                        .size(width = 40.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                        )
+                )
+            }
         ) {
             Column(
                 modifier = Modifier
@@ -2776,6 +2803,10 @@ private fun SpringDialog(
                 shape = shape,
                 color = containerColor,
                 shadowElevation = 16.dp,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
@@ -2835,8 +2866,13 @@ private fun SelectionAction(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                RoundedCornerShape(16.dp)
+            )
             .clickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
@@ -2984,8 +3020,13 @@ private fun FabPill(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                RoundedCornerShape(16.dp)
+            )
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
