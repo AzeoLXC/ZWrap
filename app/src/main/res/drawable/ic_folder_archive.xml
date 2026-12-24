@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:pathData="M4,13.2 C4,10.88 5.88,9 8.2,9 L17.2,9 C18.35,9 19.44,9.48 20.22,10.33 L22.65,12.97 C23.1,13.47 23.74,13.75 24.4,13.75 L39.8,13.75 C42.12,13.75 44,15.63 44,17.95 L44,21.5 L4,21.5 Z" android:fillColor="#5440B2"/>
+    <path
+        android:pathData="M8.40,15.80 H39.60 Q44.00,15.80 44.00,20.20 V36.60 Q44.00,41.00 39.60,41.00 H8.40 Q4.00,41.00 4.00,36.60 V20.20 Q4.00,15.80 8.40,15.80 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="24" android:startY="15.8" android:endX="24" android:endY="41">
+                <item android:offset="0" android:color="#9AA5F8"/>
+                <item android:offset="0.55" android:color="#837DE9"/>
+                <item android:offset="1" android:color="#6C56D0"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M8.4,15.8 H39.6 C42.03,15.8 44,17.77 44,20.2 L44,20.9 C44,18.75 42.1,17.1 39.6,17.1 H8.4 C5.9,17.1 4,18.75 4,20.9 L4,20.2 C4,17.77 5.97,15.8 8.4,15.8 Z" android:fillColor="#D6DCFF" android:fillAlpha="0.35"/>
+    <path android:pathData="M11.40,19.00 H13.10 Q13.60,19.00 13.60,19.50 V20.30 Q13.60,20.80 13.10,20.80 H11.40 Q10.90,20.80 10.90,20.30 V19.50 Q10.90,19.00 11.40,19.00 Z M13.20,22.20 H14.90 Q15.40,22.20 15.40,22.70 V23.50 Q15.40,24.00 14.90,24.00 H13.20 Q12.70,24.00 12.70,23.50 V22.70 Q12.70,22.20 13.20,22.20 Z M11.40,25.40 H13.10 Q13.60,25.40 13.60,25.90 V26.70 Q13.60,27.20 13.10,27.20 H11.40 Q10.90,27.20 10.90,26.70 V25.90 Q10.90,25.40 11.40,25.40 Z M13.20,28.60 H14.90 Q15.40,28.60 15.40,29.10 V29.90 Q15.40,30.40 14.90,30.40 H13.20 Q12.70,30.40 12.70,29.90 V29.10 Q12.70,28.60 13.20,28.60 Z" android:fillColor="#FFFFFF" android:fillAlpha="0.9"/>
+    <path android:pathData="M11.1,32.6 H14.8 Q15.7,32.6 15.7,33.5 V35.1 Q15.7,36.0 14.8,36.0 H11.1 Q10.2,36.0 10.2,35.1 V33.5 Q10.2,32.6 11.1,32.6 Z" android:fillColor="#FFFFFF" android:fillAlpha="0.96"/>
+</vector>
