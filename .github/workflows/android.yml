@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -77,7 +79,7 @@ jobs:
           ORG_GRADLE_PROJECT_ZWRAP_KEY_ALIAS: ${{ secrets.ZWRAP_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_ZWRAP_KEY_PASSWORD: ${{ secrets.ZWRAP_KEY_PASSWORD }}
         run: |
-          bash ./gradlew --stacktrace \
+          bash ./gradlew --stacktrace -PversionCodeOverride="$(git rev-list --count HEAD)" \
             testDebugUnitTest lintDebug assembleDebug assembleRelease \
             2>&1 | tee /tmp/zwrap-build.log
           test ${PIPESTATUS[0]} -eq 0
@@ -131,10 +133,12 @@ jobs:
           SIGNING_AVAILABLE: ${{ steps.signing.outputs.available }}
         run: |
           set -euo pipefail
-          build_stamp="v$(date -u +%Y%m%d)-${GITHUB_SHA:0:6}"
+          version_name="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)"
+          version_code="$(git rev-list --count HEAD)"
+          build_stamp="v${version_name}-${version_code}-${GITHUB_SHA:0:7}"
           if [[ "$SIGNING_AVAILABLE" == "true" ]]; then
             apk_source="app/build/outputs/apk/release/app-release.apk"
-            apk_name="ZWrap-arm64-${build_stamp}.apk"
+            apk_name="ZWrap-${build_stamp}.apk"
           else
             apk_source="app/build/outputs/apk/debug/app-debug.apk"
             apk_name="ZWrap-debug-${build_stamp}.apk"
