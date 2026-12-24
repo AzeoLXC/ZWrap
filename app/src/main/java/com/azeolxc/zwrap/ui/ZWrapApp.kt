@@ -1633,7 +1633,12 @@ fun ZWrapApp(
                                             contextEntry = entry
                                         }
                                     },
-                                    onLongClick = { contextEntry = entry }
+                                    onLongClick = { contextEntry = entry },
+                                    onMenuClick = { contextEntry = entry }
+                                )
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 76.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
                                 )
                             }
                         }
@@ -2465,6 +2470,41 @@ private fun DrawerRow(
     }
 }
 
+
+@Composable
+private fun FolderWithEmblem(name: String, size: androidx.compose.ui.unit.Dp) {
+    val emblem = when (name.lowercase()) {
+        "android" -> "\u25CD"
+        "dcim" -> "\u25C9"
+        "download", "downloads" -> "\u2193"
+        "documents" -> "\u2261"
+        "music" -> "\u266A"
+        "movies" -> "\u25B6"
+        "pictures" -> "\u25A6"
+        "notifications" -> "\u25CF"
+        "alarms" -> "\u25F7"
+        "podcasts" -> "\u25CE"
+        else -> null
+    }
+    Box(contentAlignment = Alignment.Center) {
+        Icon(
+            FolderVector,
+            contentDescription = null,
+            tint = Color(0xFFF5A83D),
+            modifier = Modifier.size(size)
+        )
+        if (emblem != null) {
+            Text(
+                emblem,
+                color = Color(0xFF7A4A12),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EntryRow(
@@ -2474,7 +2514,8 @@ private fun EntryRow(
     showPath: Boolean,
     onIconClick: () -> Unit,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    onMenuClick: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -2487,7 +2528,7 @@ private fun EntryRow(
                 }
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 8.dp, vertical = if (compact) 2.dp else 4.dp),
+            .padding(horizontal = 8.dp, vertical = if (compact) 3.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -2503,12 +2544,7 @@ private fun EntryRow(
                     tint = MaterialTheme.colorScheme.primary
                 )
             } else if (entry.isDirectory) {
-                Icon(
-                    FolderVector,
-                    contentDescription = null,
-                    tint = Color(0xFFFFA726),
-                    modifier = Modifier.size(44.dp)
-                )
+                FolderWithEmblem(entry.name, 44.dp)
             } else {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -2538,33 +2574,38 @@ private fun EntryRow(
                 fontSize = 16.sp
             )
             if (!compact) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when {
-                            showPath -> entry.file.parent ?: ""
-                            entry.isDirectory -> when (entry.childCount) {
-                                null -> "Folder"
-                                0 -> "Empty"
-                                1 -> "1 item"
-                                else -> "${entry.childCount} items"
+                Text(
+                    buildString {
+                        append(
+                            when {
+                                showPath -> entry.file.parent ?: ""
+                                entry.isDirectory -> when (entry.childCount) {
+                                    null -> "Folder"
+                                    0 -> "Empty"
+                                    1 -> "1 item"
+                                    else -> "${entry.childCount} items"
+                                }
+                                else -> formatSize(entry.size)
                             }
-                            else -> formatSize(entry.size)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        formatDate(entry.modified),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
+                        )
+                        append(" \u2022 ")
+                        append(formatDate(entry.modified))
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
+        }
+        IconButton(onClick = onMenuClick) {
+            Text(
+                "\u2026",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         }
     }
 }
@@ -2600,12 +2641,7 @@ private fun EntryGridCell(
             if (selected) {
                 Icon(Icons.Filled.Check, contentDescription = "Selected")
             } else if (entry.isDirectory) {
-                Icon(
-                    FolderVector,
-                    contentDescription = null,
-                    tint = Color(0xFFFFA726),
-                    modifier = Modifier.size(44.dp)
-                )
+                FolderWithEmblem(entry.name, 44.dp)
             } else {
                 Icon(
                     FileVector,
