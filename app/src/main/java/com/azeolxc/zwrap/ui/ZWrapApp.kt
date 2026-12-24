@@ -62,6 +62,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -106,10 +107,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -191,33 +189,14 @@ fun ZWrapApp(
     var fabExpanded by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<String?>(null) }
     var dialogClosing by remember { mutableStateOf(false) }
-    var viewMenuClosing by remember { mutableStateOf(false) }
-    var overflowMenuClosing by remember { mutableStateOf(false) }
     fun closeDialog() {
-        if (dialog == null || dialogClosing) return
+        val closingDialog = dialog
+        if (closingDialog == null || dialogClosing) return
         dialogClosing = true
         scope.launch {
             kotlinx.coroutines.delay(160)
-            dialog = null
+            if (dialog == closingDialog) dialog = null
             dialogClosing = false
-        }
-    }
-    fun closeViewMenu() {
-        if (!showViewMenu || viewMenuClosing) return
-        viewMenuClosing = true
-        scope.launch {
-            kotlinx.coroutines.delay(150)
-            closeViewMenu()
-            viewMenuClosing = false
-        }
-    }
-    fun closeOverflowMenu() {
-        if (!showOverflowMenu || overflowMenuClosing) return
-        overflowMenuClosing = true
-        scope.launch {
-            kotlinx.coroutines.delay(150)
-            closeOverflowMenu()
-            overflowMenuClosing = false
         }
     }
     var dialogEntry by remember { mutableStateOf<FileEntry?>(null) }
@@ -971,10 +950,12 @@ fun ZWrapApp(
                                     IconButton(onClick = { showViewMenu = true }) {
                                         Icon(SortVector, contentDescription = "View and sort")
                                     }
-                                    SpringMenu(
+                                    DropdownMenu(
                                         expanded = showViewMenu,
-                                        closing = viewMenuClosing,
-                                        onDismissRequest = { closeViewMenu() }
+                                        onDismissRequest = { showViewMenu = false },
+                                        containerColor = MaterialTheme.colorScheme
+                                            .surfaceContainerHigh,
+                                        shape = RoundedCornerShape(20.dp)
                                     ) {
                                         Column(
                                             modifier = Modifier
@@ -1121,17 +1102,17 @@ fun ZWrapApp(
                                                         bookmarks + currentDir.absolutePath
                                                     prefs.bookmarks = bookmarks
                                                 }
-                                                closeViewMenu()
+                                                showViewMenu = false
                                             }
                                             MenuActionRow(SelectVector, "Select all") {
                                                 selection = entries
                                                     .map { it.file.absolutePath }.toSet()
-                                                closeViewMenu()
+                                                showViewMenu = false
                                             }
                                             MenuActionRow(RefreshVector, "Refresh") {
                                                 refreshVolumes()
                                                 scope.launch { loadEntries() }
-                                                closeViewMenu()
+                                                showViewMenu = false
                                             }
                                         }
                                     }
@@ -1143,12 +1124,14 @@ fun ZWrapApp(
                                             contentDescription = "More"
                                         )
                                     }
-                                    SpringMenu(
+                                    DropdownMenu(
                                         expanded = showOverflowMenu,
-                                        closing = overflowMenuClosing,
                                         onDismissRequest = {
-                                            closeOverflowMenu()
-                                        }
+                                            showOverflowMenu = false
+                                        },
+                                        containerColor = MaterialTheme.colorScheme
+                                            .surfaceContainerHigh,
+                                        shape = RoundedCornerShape(20.dp)
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Multi-select") },
@@ -1158,7 +1141,7 @@ fun ZWrapApp(
                                             onClick = {
                                                 selection =
                                                     entries.map { it.file.absolutePath }.toSet()
-                                                closeOverflowMenu()
+                                                showOverflowMenu = false
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1169,7 +1152,7 @@ fun ZWrapApp(
                                             onClick = {
                                                 dialogText = ""
                                                 dialog = "new-folder"
-                                                closeOverflowMenu()
+                                                showOverflowMenu = false
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1180,7 +1163,7 @@ fun ZWrapApp(
                                             onClick = {
                                                 dialogText = ""
                                                 dialog = "new-file"
-                                                closeOverflowMenu()
+                                                showOverflowMenu = false
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1192,7 +1175,7 @@ fun ZWrapApp(
                                                 dialogText = "archive"
                                                 createPassword = ""
                                                 dialog = "create-archive"
-                                                closeOverflowMenu()
+                                                showOverflowMenu = false
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1209,7 +1192,7 @@ fun ZWrapApp(
                                                 Icon(ShieldVector, contentDescription = null)
                                             },
                                             onClick = {
-                                                closeOverflowMenu()
+                                                showOverflowMenu = false
                                                 toggleRoot()
                                             }
                                         )
@@ -1220,7 +1203,7 @@ fun ZWrapApp(
                                             },
                                             onClick = {
                                                 dialog = "about"
-                                                closeOverflowMenu()
+                                                showOverflowMenu = false
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1235,7 +1218,7 @@ fun ZWrapApp(
                                                 )
                                             },
                                             onClick = {
-                                                closeOverflowMenu()
+                                                showOverflowMenu = false
                                                 (context as? android.app.Activity)?.finish()
                                             }
                                         )
@@ -2820,50 +2803,6 @@ private fun SpringDialog(
                         if (dismissButton != null) dismissButton()
                         confirmButton()
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SpringMenu(
-    expanded: Boolean,
-    closing: Boolean = false,
-    onDismissRequest: () -> Unit,
-    content: @Composable () -> Unit
-) {
-    if (!expanded) return
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    LaunchedEffect(closing) { if (closing) shown = false }
-    val close = { onDismissRequest() }
-    Popup(
-        alignment = Alignment.TopEnd,
-        offset = IntOffset(0, 10),
-        onDismissRequest = close,
-        properties = PopupProperties(focusable = true)
-    ) {
-        AnimatedVisibility(
-            visible = shown,
-            enter = fadeIn(tween(150)) + scaleIn(
-                spring(dampingRatio = 0.72f, stiffness = 380f),
-                initialScale = 0.82f,
-                transformOrigin = TransformOrigin(1f, 0f)
-            ),
-            exit = fadeOut(tween(120)) + scaleOut(
-                tween(140),
-                targetScale = 0.9f,
-                transformOrigin = TransformOrigin(1f, 0f)
-            )
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 12.dp
-            ) {
-                Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                    content()
                 }
             }
         }
