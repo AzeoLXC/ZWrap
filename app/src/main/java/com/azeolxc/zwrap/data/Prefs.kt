@@ -1,0 +1,51 @@
+package com.azeolxc.zwrap.data
+
+import android.content.Context
+
+class Prefs(context: Context) {
+    private val prefs = context.getSharedPreferences("zwrap", Context.MODE_PRIVATE)
+
+    var sortMode: SortMode
+        get() = runCatching {
+            SortMode.valueOf(prefs.getString(KEY_SORT, SortMode.NAME.name)!!)
+        }.getOrDefault(SortMode.NAME)
+        set(value) = prefs.edit().putString(KEY_SORT, value.name).apply()
+
+    var sortDescending: Boolean
+        get() = prefs.getBoolean(KEY_SORT_DESC, false)
+        set(value) = prefs.edit().putBoolean(KEY_SORT_DESC, value).apply()
+
+    var viewMode: ViewMode
+        get() = runCatching {
+            ViewMode.valueOf(prefs.getString(KEY_VIEW, ViewMode.DETAILED.name)!!)
+        }.getOrDefault(ViewMode.DETAILED)
+        set(value) = prefs.edit().putString(KEY_VIEW, value.name).apply()
+
+    var showHidden: Boolean
+        get() = prefs.getBoolean(KEY_HIDDEN, false)
+        set(value) = prefs.edit().putBoolean(KEY_HIDDEN, value).apply()
+
+    var lastPath: String?
+        get() = prefs.getString(KEY_LAST_PATH, null)
+        set(value) = prefs.edit().putString(KEY_LAST_PATH, value).apply()
+
+    var bookmarks: List<String>
+        get() = prefs.getString(KEY_BOOKMARKS, "")
+            ?.split('
+')
+            ?.filter { it.isNotBlank() }
+            ?: emptyList()
+        set(value) = prefs.edit()
+            .putString(KEY_BOOKMARKS, value.joinToString("
+"))
+            .apply()
+
+    private companion object {
+        const val KEY_SORT = "sort_mode"
+        const val KEY_SORT_DESC = "sort_descending"
+        const val KEY_VIEW = "view_mode"
+        const val KEY_HIDDEN = "show_hidden"
+        const val KEY_LAST_PATH = "last_path"
+        const val KEY_BOOKMARKS = "bookmarks"
+    }
+}
