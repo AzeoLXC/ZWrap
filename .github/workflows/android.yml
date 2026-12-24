@@ -183,9 +183,9 @@ jobs:
           ${GITHUB_SHA}
 
           ${subject}"
-          # Telegram bots cannot upload files over 50 MB, and a media
-          # group is rejected as a whole past that size too, so the APKs
-          # go out in pairs and the universal APK stays in the artifact.
+          # Everything ships as one media group with the caption on the
+          # first file. Stripped APKs keep the whole group far under the
+          # 50 MB Telegram bot upload limit.
           send_group() {
             local caption_text="$1"
             shift
