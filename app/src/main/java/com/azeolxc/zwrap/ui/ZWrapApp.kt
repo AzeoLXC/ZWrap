@@ -1383,30 +1383,35 @@ fun ZWrapApp(
                 if (safTree == null && selection.isEmpty()) {
                     Column(horizontalAlignment = Alignment.End) {
                         if (fabExpanded) {
-                            SmallFloatingActionButton(onClick = {
+                            FabPill(FolderVector, "New Folder") {
                                 fabExpanded = false
                                 dialogText = ""
                                 dialog = "new-folder"
-                            }) { Text("Folder", modifier = Modifier.padding(horizontal = 8.dp)) }
-                            Spacer(Modifier.height(8.dp))
-                            SmallFloatingActionButton(onClick = {
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            FabPill(DocumentVector, "New File") {
                                 fabExpanded = false
                                 dialogText = ""
                                 dialog = "new-file"
-                            }) { Text("File", modifier = Modifier.padding(horizontal = 8.dp)) }
-                            Spacer(Modifier.height(8.dp))
-                            SmallFloatingActionButton(onClick = {
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            FabPill(ArchiveVector, "Create Archive") {
                                 fabExpanded = false
                                 dialogText = "archive"
                                 createPassword = ""
                                 dialog = "create-archive"
-                            }) { Text("Archive", modifier = Modifier.padding(horizontal = 8.dp)) }
-                            Spacer(Modifier.height(8.dp))
+                            }
+                            Spacer(Modifier.height(12.dp))
                         }
                         FloatingActionButton(
                             onClick = { fabExpanded = !fabExpanded },
-                            containerColor = Color(0xFF7C86C8),
-                            contentColor = Color.White
+                            containerColor = if (fabExpanded) {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            } else {
+                                Color(0xFF6C5CE7)
+                            },
+                            contentColor = Color.White,
+                            shape = RoundedCornerShape(18.dp)
                         ) {
                             Icon(
                                 if (fabExpanded) Icons.Filled.Close else Icons.Filled.Add,
@@ -2470,6 +2475,32 @@ private fun DrawerRow(
     }
 }
 
+
+
+@Composable
+private fun FabPill(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (label == "New Folder") {
+                Color(0xFFF5A83D)
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(label, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
 
 @Composable
 private fun FolderWithEmblem(name: String, size: androidx.compose.ui.unit.Dp) {
