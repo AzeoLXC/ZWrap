@@ -1188,49 +1188,6 @@ fun ZWrapApp(
                             }
                         }
                     )
-                    if (searchQuery == null && selection.isEmpty() &&
-                        safTree == null && archiveFile == null && currentVolume != null
-                    ) {
-                        val freePercent = if (currentVolume.totalBytes > 0) {
-                            (currentVolume.freeBytes * 100 / currentVolume.totalBytes).toInt()
-                        } else {
-                            0
-                        }
-                        val usedFraction = if (currentVolume.totalBytes > 0) {
-                            (currentVolume.totalBytes - currentVolume.freeBytes)
-                                .toFloat() / currentVolume.totalBytes.toFloat()
-                        } else {
-                            0f
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                .padding(horizontal = 16.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                "${entries.size} items \u2022 " +
-                                    "${formatSize(currentVolume.freeBytes)} free " +
-                                    "($freePercent%)",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            LinearProgressIndicator(
-                                progress = { usedFraction },
-                                modifier = Modifier
-                                    .width(72.dp)
-                                    .height(4.dp)
-                                    .clip(CircleShape),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
-                        }
-                    }
                     if (searchQuery != null) {
                         Row(
                             modifier = Modifier
@@ -1403,10 +1360,36 @@ fun ZWrapApp(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         } else if (currentVolume != null && safTree == null) {
+                            val freePercent = if (currentVolume.totalBytes > 0) {
+                                (currentVolume.freeBytes * 100 /
+                                    currentVolume.totalBytes).toInt()
+                            } else {
+                                0
+                            }
+                            val usedFraction = if (currentVolume.totalBytes > 0) {
+                                (currentVolume.totalBytes - currentVolume.freeBytes)
+                                    .toFloat() / currentVolume.totalBytes.toFloat()
+                            } else {
+                                0f
+                            }
                             Text(
                                 "${formatSize(currentVolume.freeBytes)} free of " +
-                                    formatSize(currentVolume.totalBytes),
-                                style = MaterialTheme.typography.bodySmall
+                                    "${formatSize(currentVolume.totalBytes)} " +
+                                    "($freePercent%)",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            LinearProgressIndicator(
+                                progress = { usedFraction },
+                                modifier = Modifier
+                                    .width(56.dp)
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .align(Alignment.CenterVertically),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor =
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
                             )
                         }
                     }
