@@ -227,12 +227,24 @@ object ArchiveEngine {
             )
         }
         val streamLevel = level.coerceIn(1, 9)
+        if (format == "zstd" && splitMegabytes != null && splitMegabytes > 0) {
+            return Result.failure(
+                IllegalStateException("zstd does not support split volumes")
+            )
+        }
         val singleFile = sources.size == 1 && sources.first().isFile
         if (singleFile) {
-            val result = runCreate(
-                sources, output, format, streamLevel, null,
-                false, splitMegabytes, deleteSources
-            )
+            val result = if (format == "zstd") {
+                SevenZip.compressZstd(sources.first(), output, level)
+            } else {
+                runCreate(
+                    sources, output, format, streamLevel, null,
+                    false, splitMegabytes, deleteSources
+                )
+            }
+            if (format == "zstd" && result.isSuccess && deleteSources) {
+                sources.first().delete()
+            }
             return if (result.isSuccess) {
                 Result.success(output)
             } else {
@@ -265,10 +277,16 @@ object ArchiveEngine {
             )
         }
         val finalOutput = File(parent, "${tarFile.name}.${output.extension}")
-        val result = runCreate(
-            listOf(tarFile), finalOutput, format, streamLevel, null,
-            false, splitMegabytes, true
-        )
+        val result = if (format == "zstd") {
+            val compressed = SevenZip.compressZstd(tarFile, finalOutput, level)
+            if (compressed.isSuccess) tarFile.delete()
+            compressed
+        } else {
+            runCreate(
+                listOf(tarFile), finalOutput, format, streamLevel, null,
+                false, splitMegabytes, true
+            )
+        }
         if (!result.isSuccess) {
             tarFile.delete()
             return Result.failure(
