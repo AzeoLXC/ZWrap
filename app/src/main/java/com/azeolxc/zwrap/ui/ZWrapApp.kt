@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -97,6 +98,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -767,16 +769,24 @@ fun ZWrapApp(
                                 val segments = currentDir.absolutePath
                                     .split('/')
                                     .filter { it.isNotEmpty() }
+                                val breadcrumbScroll = rememberScrollState()
+                                LaunchedEffect(currentDir) {
+                                    breadcrumbScroll.scrollTo(breadcrumbScroll.maxValue)
+                                }
+                                val pillColor =
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(CircleShape)
+                                        .background(pillColor)
+                                ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(CircleShape)
-                                        .background(
-                                            MaterialTheme.colorScheme.surfaceContainerHighest
-                                        )
-                                        .horizontalScroll(rememberScrollState())
-                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                        .horizontalScroll(breadcrumbScroll)
+                                        .padding(horizontal = 16.dp, vertical = 9.dp)
                                 ) {
                                     Icon(
                                         StorageVector,
@@ -838,6 +848,33 @@ fun ZWrapApp(
                                             scope.launch { drawerState.open() }
                                         }
                                     )
+                                }
+                                if (breadcrumbScroll.value > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.CenterStart)
+                                            .width(32.dp)
+                                            .fillMaxHeight()
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(pillColor, Color.Transparent)
+                                                )
+                                            )
+                                    )
+                                }
+                                if (breadcrumbScroll.value < breadcrumbScroll.maxValue) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .width(32.dp)
+                                            .fillMaxHeight()
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(Color.Transparent, pillColor)
+                                                )
+                                            )
+                                    )
+                                }
                                 }
                             }
                         },
@@ -1174,9 +1211,8 @@ fun ZWrapApp(
                         ) {
                             Text(
                                 "${entries.size} items \u2022 " +
-                                    "${formatSize(currentVolume.freeBytes)} free of " +
-                                    "${formatSize(currentVolume.totalBytes)} " +
-                                    "($freePercent% free)",
+                                    "${formatSize(currentVolume.freeBytes)} free " +
+                                    "($freePercent%)",
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
