@@ -1,0 +1,75 @@
+package com.azeolxc.zwrap
+
+import com.azeolxc.zwrap.data.FileEntry
+import com.azeolxc.zwrap.data.SortMode
+import com.azeolxc.zwrap.data.StorageVolumeInfo
+import com.azeolxc.zwrap.data.breadcrumbSegments
+import com.azeolxc.zwrap.data.dedupeVolumes
+import com.azeolxc.zwrap.data.sortEntries
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FileModelsTest {
+
+    private fun entry(name: String, dir: Boolean, size: Long = 0, modified: Long = 0) =
+        FileEntry(File("/storage/emulated/0/$name"), dir, size, modified, null)
+
+    @Test
+    fun foldersStayOnTopWhenSortingByName() {
+        val sorted = sortEntries(
+            listOf(entry("b.txt", false), entry("zfolder", true), entry("a.txt", false)),
+            SortMode.NAME,
+            descending = false
+        )
+        assertEquals(listOf("zfolder", "a.txt", "b.txt"), sorted.map { it.name })
+    }
+
+    @Test
+    fun descendingReversesWithinGroups() {
+        val sorted = sortEntries(
+            listOf(entry("a.txt", false), entry("b.txt", false), entry("folder", true)),
+            SortMode.NAME,
+            descending = true
+        )
+        assertEquals(listOf("folder", "b.txt", "a.txt"), sorted.map { it.name })
+    }
+
+    @Test
+    fun breadcrumbBuildsCumulativePaths() {
+        assertEquals(
+            listOf(
+                "/" to "/",
+                "storage" to "/storage",
+                "emulated" to "/storage/emulated",
+                "0" to "/storage/emulated/0",
+                "Download" to "/storage/emulated/0/Download"
+            ),
+            breadcrumbSegments("/storage/emulated/0/Download")
+        )
+    }
+
+    @Test
+    fun sdCardAndUsbDriveBothStayListed() {
+        // Regression guard: removable volumes must never replace each
+        // other just because both are removable or share a label.
+        val volumes = dedupeVolumes(
+            listOf(
+                StorageVolumeInfo("Device storage", "/storage/emulated/0", false, true, 1, 2),
+                StorageVolumeInfo("SD card", "/storage/1234-ABCD", true, false, 1, 2),
+                StorageVolumeInfo("SD card", "/storage/5678-EFGH", true, false, 1, 2),
+                StorageVolumeInfo("USB drive", "/storage/9ABC-DEF0", true, false, 1, 2),
+                StorageVolumeInfo("Duplicate", "/storage/1234-ABCD/", true, false, 1, 2)
+            )
+        )
+        assertEquals(
+            listOf(
+                "/storage/emulated/0",
+                "/storage/1234-ABCD",
+                "/storage/5678-EFGH",
+                "/storage/9ABC-DEF0"
+            ),
+            volumes.map { it.path }
+        )
+    }
+}
