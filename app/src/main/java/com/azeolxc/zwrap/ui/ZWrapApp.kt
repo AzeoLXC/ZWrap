@@ -202,7 +202,14 @@ fun ZWrapApp() {
         val query = searchQuery
         val loaded = withContext(Dispatchers.IO) {
             if (query.isNullOrBlank()) {
-                FileRepository.list(currentDir, showHidden)
+                val normal = FileRepository.list(currentDir, showHidden)
+                if (normal.isEmpty() && rootEnabled &&
+                    !currentDir.absolutePath.startsWith("/storage")
+                ) {
+                    FileRepository.listRoot(currentDir, showHidden)
+                } else {
+                    normal
+                }
             } else {
                 FileRepository.search(currentDir, query, showHidden)
             }
@@ -1852,30 +1859,33 @@ private fun EntryRow(
                 fontSize = 16.sp
             )
             if (!compact) {
-                Text(
-                    when {
-                        showPath -> entry.file.parent ?: ""
-                        entry.isDirectory -> when (entry.childCount) {
-                            null -> "Folder"
-                            0 -> "Empty"
-                            1 -> "1 item"
-                            else -> "${entry.childCount} items"
-                        }
-                        else -> formatSize(entry.size)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when {
+                            showPath -> entry.file.parent ?: ""
+                            entry.isDirectory -> when (entry.childCount) {
+                                null -> "Folder"
+                                0 -> "Empty"
+                                1 -> "1 item"
+                                else -> "${entry.childCount} items"
+                            }
+                            else -> formatSize(entry.size)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        formatDate(entry.modified),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
             }
-        }
-        if (!compact) {
-            Text(
-                formatDate(entry.modified),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }
