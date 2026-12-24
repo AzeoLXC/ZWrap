@@ -96,6 +96,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
@@ -932,8 +933,8 @@ fun ZWrapApp(
                                     ) {
                                         Column(
                                             modifier = Modifier
-                                                .width(300.dp)
-                                                .padding(16.dp)
+                                                .width(280.dp)
+                                                .padding(horizontal = 14.dp, vertical = 8.dp)
                                         ) {
                                             MenuSectionLabel("VIEW MODE")
                                             ViewMode.entries.forEach { mode ->
@@ -947,7 +948,7 @@ fun ZWrapApp(
                                                             viewMode = mode
                                                             prefs.viewMode = mode
                                                         }
-                                                        .padding(vertical = 4.dp)
+                                                        .height(44.dp)
                                                 ) {
                                                     Icon(
                                                         when (mode) {
@@ -969,6 +970,7 @@ fun ZWrapApp(
                                                         modifier = Modifier.weight(1f)
                                                     )
                                                     Switch(
+                                                        modifier = Modifier.scale(0.85f),
                                                         checked = viewMode == mode,
                                                         onCheckedChange = { on ->
                                                             if (on) {
@@ -982,7 +984,7 @@ fun ZWrapApp(
                                             MenuSectionLabel("PREFERENCES")
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier.fillMaxWidth().height(44.dp)
                                             ) {
                                                 Icon(
                                                     EyeVector,
@@ -995,6 +997,7 @@ fun ZWrapApp(
                                                     modifier = Modifier.weight(1f)
                                                 )
                                                 Switch(
+                                                        modifier = Modifier.scale(0.85f),
                                                     checked = showHidden,
                                                     onCheckedChange = {
                                                         showHidden = it
@@ -1014,7 +1017,7 @@ fun ZWrapApp(
                                                             sortMode = mode
                                                             prefs.sortMode = mode
                                                         }
-                                                        .padding(vertical = 4.dp)
+                                                        .height(44.dp)
                                                 ) {
                                                     Icon(
                                                         when (mode) {
@@ -1032,6 +1035,7 @@ fun ZWrapApp(
                                                         modifier = Modifier.weight(1f)
                                                     )
                                                     Switch(
+                                                        modifier = Modifier.scale(0.85f),
                                                         checked = sortMode == mode,
                                                         onCheckedChange = { on ->
                                                             if (on) {
@@ -1044,7 +1048,7 @@ fun ZWrapApp(
                                             }
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier.fillMaxWidth().height(44.dp)
                                             ) {
                                                 Icon(
                                                     SortVector,
@@ -1057,6 +1061,7 @@ fun ZWrapApp(
                                                     modifier = Modifier.weight(1f)
                                                 )
                                                 Switch(
+                                                        modifier = Modifier.scale(0.85f),
                                                     checked = sortDescending,
                                                     onCheckedChange = {
                                                         sortDescending = it
@@ -2690,7 +2695,7 @@ private fun MenuSectionLabel(text: String) {
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
+        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
     )
 }
 
@@ -2780,7 +2785,7 @@ private fun MenuActionRow(icon: ImageVector, label: String, onClick: () -> Unit)
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .clickable { onClick() }
-            .padding(vertical = 10.dp)
+            .height(42.dp)
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
