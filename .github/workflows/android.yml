@@ -106,9 +106,9 @@ jobs:
         run: |
           {
             echo "### APK sizes"
-            stat --printf='- Debug: %s bytes\n' app/build/outputs/apk/debug/app-debug.apk
-            stat --printf='- Release: %s bytes\n' app/build/outputs/apk/release/app-release.apk 2>/dev/null || \
-              stat --printf='- Release (unsigned): %s bytes\n' app/build/outputs/apk/release/app-release-unsigned.apk
+            stat --printf='- Debug: %s bytes\n' app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+            stat --printf='- Release: %s bytes\n' app/build/outputs/apk/release/app-arm64-v8a-release.apk 2>/dev/null || \
+              stat --printf='- Release (unsigned): %s bytes\n' app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test and lint reports on failure
@@ -133,10 +133,10 @@ jobs:
           set -euo pipefail
           build_stamp="v$(date -u +%Y%m%d)-${GITHUB_SHA:0:6}"
           if [[ "$SIGNING_AVAILABLE" == "true" ]]; then
-            apk_source="app/build/outputs/apk/release/app-release.apk"
-            apk_name="ZWrap-${build_stamp}.apk"
+            apk_source="app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+            apk_name="ZWrap-arm64-${build_stamp}.apk"
           else
-            apk_source="app/build/outputs/apk/debug/app-debug.apk"
+            apk_source="app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"
             apk_name="ZWrap-debug-${build_stamp}.apk"
           fi
           mkdir -p "${RUNNER_TEMP}/zwrap-artifact"
