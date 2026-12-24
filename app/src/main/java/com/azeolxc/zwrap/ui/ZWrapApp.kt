@@ -2038,45 +2038,21 @@ fun ZWrapApp(
                 title = { Text("Settings") },
                 text = {
                     Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                        SettingToggleRow(
+                            MoonVector, "Dark theme",
+                            "Use the dark color scheme", darkTheme
+                        ) { onDarkThemeChange(it) }
+                        SettingToggleRow(
+                            EyeVector, "Show hidden files",
+                            "Show dotfiles in listings", showHidden
                         ) {
-                            Icon(MoonVector, contentDescription = null)
-                            Spacer(Modifier.width(12.dp))
-                            Text("Dark theme", modifier = Modifier.weight(1f))
-                            Switch(
-                                checked = darkTheme,
-                                onCheckedChange = { onDarkThemeChange(it) }
-                            )
+                            showHidden = it
+                            prefs.showHidden = it
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(EyeVector, contentDescription = null)
-                            Spacer(Modifier.width(12.dp))
-                            Text("Show hidden files", modifier = Modifier.weight(1f))
-                            Switch(
-                                checked = showHidden,
-                                onCheckedChange = {
-                                    showHidden = it
-                                    prefs.showHidden = it
-                                }
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(ShieldVector, contentDescription = null)
-                            Spacer(Modifier.width(12.dp))
-                            Text("Root access", modifier = Modifier.weight(1f))
-                            Switch(
-                                checked = rootEnabled,
-                                onCheckedChange = { toggleRoot() }
-                            )
-                        }
+                        SettingToggleRow(
+                            ShieldVector, "Root access",
+                            "Browse protected folders with su", rootEnabled
+                        ) { toggleRoot() }
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 10.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -2629,8 +2605,10 @@ private val BookmarkVector get() = lineIcon("Bookmark") {
     lineTo(12f, 16f); lineTo(7f, 20f); close()
 }
 private val MoonVector get() = lineIcon("Moon") {
-    moveTo(19f, 14.5f); arcTo(8f, 8f, 0f, true, false, 9.5f, 5f)
-    arcTo(6.5f, 6.5f, 0f, true, true, 19f, 14.5f)
+    moveTo(20f, 13.5f)
+    arcTo(8f, 8f, 0f, true, true, 10.5f, 4f)
+    arcTo(6.5f, 6.5f, 0f, false, false, 20f, 13.5f)
+    close()
 }
 private val StorageVector get() = lineIcon("Storage") {
     moveTo(4f, 6f); horizontalLineTo(20f); verticalLineTo(18f); horizontalLineTo(4f); close()
@@ -2694,6 +2672,53 @@ private fun MenuSectionLabel(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
     )
+}
+
+@Composable
+private fun SettingToggleRow(
+    icon: ImageVector,
+    label: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 8.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(21.dp)
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                label,
+                fontSize = 16.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                subtitle,
+                fontSize = 12.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
 }
 
 @Composable
