@@ -13,6 +13,19 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(sevenzip)
 
+# Upstream 7-Zip ships only a zstd decoder, so compression comes from
+# the official zstd library, pinned the same way.
+FetchContent_Declare(
+    zstd
+    URL https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
+    URL_HASH SHA256=eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+)
+FetchContent_MakeAvailable(zstd)
+file(GLOB ZSTD_SOURCES
+    "${zstd_SOURCE_DIR}/lib/common/*.c"
+    "${zstd_SOURCE_DIR}/lib/compress/*.c"
+)
+
 # Source list of the upstream Alone2 (7zz) bundle, resolved from its
 # makefile.gcc and Format7zF/Arc_gcc.mak object lists, without asm
 # optimizations so every ABI builds from the same portable C/C++ code.
@@ -22,11 +35,13 @@ list(TRANSFORM SEVENZIP_SOURCES PREPEND "${sevenzip_SOURCE_DIR}/")
 add_library(zwrap_engine SHARED
     jni_bridge.cpp
     ${SEVENZIP_SOURCES}
+    ${ZSTD_SOURCES}
 )
 
 target_include_directories(zwrap_engine PRIVATE
     ${sevenzip_SOURCE_DIR}
     ${sevenzip_SOURCE_DIR}/CPP
+    ${zstd_SOURCE_DIR}/lib
 )
 
 target_compile_definitions(zwrap_engine PRIVATE
