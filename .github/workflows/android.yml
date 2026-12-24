@@ -166,6 +166,41 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload APKs to Telegram channel
+        if: github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true'
+        env:
+          TG_BOT_API: ${{ secrets.TG_BOT_API }}
+          TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$TG_BOT_API" || -z "$TG_CHANNEL_ID" ]]; then
+            echo "::warning::TG_BOT_API or TG_CHANNEL_ID secret is missing. Skipping Telegram upload."
+            exit 0
+          fi
+          cd "${RUNNER_TEMP}/zwrap-artifact"
+          subject="$(git -C "$GITHUB_WORKSPACE" log -1 --format=%s)"
+          caption="Trusted CI #${GITHUB_RUN_NUMBER}:
+          ${GITHUB_SHA}
+
+          ${subject}"
+          # Telegram bots cannot upload files over 50 MB, so the universal
+          # APK stays in the GitHub artifact until the engine shrinks.
+          media='[]'
+          args=()
+          index=0
+          for apk in zwrap_*_arm64-v8a.apk zwrap_*_armeabi-v7a.apk zwrap_*_x86_64.apk zwrap_*_x86.apk SHA256SUMS.txt; do
+            item="{\"type\":\"document\",\"media\":\"attach://file${index}\"}"
+            if [[ "$index" == "0" ]]; then
+              item="$(python3 -c 'import json,sys; print(json.dumps({"type":"document","media":"attach://file0","caption":sys.argv[1]}))' "$caption")"
+            fi
+            media="$(python3 -c 'import json,sys; m=json.loads(sys.argv[1]); m.append(json.loads(sys.argv[2])); print(json.dumps(m))' "$media" "$item")"
+            args+=(-F "file${index}=@${apk}")
+            index=$((index + 1))
+          done
+          response="$(curl -sS -X POST "https://api.telegram.org/bot${TG_BOT_API}/sendMediaGroup" \
+            -F "chat_id=${TG_CHANNEL_ID}" -F "media=${media}" "${args[@]}")"
+          echo "$response" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("Telegram upload ok:", d.get("ok")); sys.exit(0 if d.get("ok") else 1)'
+
   engine-test:
     name: Engine instrumented test
     runs-on: ubuntu-latest
