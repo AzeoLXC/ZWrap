@@ -803,7 +803,7 @@ fun ZWrapApp(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(40.dp)
+                                        .height(36.dp)
                                         .clip(CircleShape)
                                         .background(pillColor)
                                 ) {
@@ -811,8 +811,9 @@ fun ZWrapApp(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .height(36.dp)
                                         .horizontalScroll(breadcrumbScroll)
-                                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                                        .padding(horizontal = 14.dp)
                                 ) {
                                     Icon(
                                         StorageVector,
@@ -824,7 +825,7 @@ fun ZWrapApp(
                                     if (segments.isEmpty()) {
                                         Text(
                                             "Root",
-                                            fontSize = 15.sp,
+                                            fontSize = 14.sp,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.clickable {
                                                 scope.launch { drawerState.open() }
@@ -835,7 +836,7 @@ fun ZWrapApp(
                                         if (index > 0) {
                                             Text(
                                                 "  >  ",
-                                                fontSize = 14.sp,
+                                                fontSize = 13.sp,
                                                 color = MaterialTheme.colorScheme
                                                     .onSurfaceVariant
                                             )
@@ -847,7 +848,7 @@ fun ZWrapApp(
                                         }
                                         Text(
                                             label,
-                                            fontSize = 15.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = if (index == segments.lastIndex) {
                                                 FontWeight.SemiBold
                                             } else {
@@ -880,7 +881,7 @@ fun ZWrapApp(
                                         modifier = Modifier
                                             .align(Alignment.CenterStart)
                                             .width(32.dp)
-                                            .height(40.dp)
+                                            .height(36.dp)
                                             .background(
                                                 Brush.horizontalGradient(
                                                     listOf(pillColor, Color.Transparent)
@@ -893,7 +894,7 @@ fun ZWrapApp(
                                         modifier = Modifier
                                             .align(Alignment.CenterEnd)
                                             .width(32.dp)
-                                            .height(40.dp)
+                                            .height(36.dp)
                                             .background(
                                                 Brush.horizontalGradient(
                                                     listOf(Color.Transparent, pillColor)
