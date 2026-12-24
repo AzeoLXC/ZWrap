@@ -1824,19 +1824,20 @@ private fun EntryRow(
                     modifier = Modifier.size(44.dp)
                 )
             } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
                         FileVector,
                         contentDescription = null,
                         tint = fileTypeColor(entry.extension),
-                        modifier = Modifier.size(42.dp)
+                        modifier = Modifier.size(44.dp)
                     )
                     if (entry.extension.isNotEmpty()) {
                         Text(
-                            entry.extension.take(5),
-                            style = MaterialTheme.typography.labelSmall,
+                            entry.extension.take(4).uppercase(),
+                            color = Color.White,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            color = fileTypeColor(entry.extension)
+                            modifier = Modifier.padding(top = 8.dp)
                         )
                     }
                 }
