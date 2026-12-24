@@ -14,6 +14,29 @@ package com.azeolxc.zwrap.engine
  */
 object SevenZip {
 
+    /**
+     * Compresses one file to zstd. Upstream 7-Zip bundles only the
+     * decoder, so creation goes through the zstd library directly.
+     */
+    @Synchronized
+    fun compressZstd(
+        input: java.io.File,
+        output: java.io.File,
+        level: Int
+    ): Result {
+        val error = nativeCompressZstd(
+            input.absolutePath,
+            output.absolutePath,
+            level.coerceIn(1, 19)
+        )
+        return if (error.isEmpty()) {
+            Result(exitCode = 0, output = "")
+        } else {
+            Result(exitCode = 1, output = error)
+        }
+    }
+
+
     data class Result(
         val exitCode: Int,
         val output: String
@@ -35,4 +58,10 @@ object SevenZip {
     }
 
     private external fun nativeRun(arguments: Array<String>): Array<String>
+
+    private external fun nativeCompressZstd(
+        inputPath: String,
+        outputPath: String,
+        level: Int
+    ): String
 }
