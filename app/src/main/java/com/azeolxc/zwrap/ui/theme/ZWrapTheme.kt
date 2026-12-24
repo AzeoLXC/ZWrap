@@ -25,7 +25,9 @@ private val LightColors = lightColorScheme(
     surfaceContainerHigh = Color(0xFFE6E3F4),
     surfaceContainerHighest = Color(0xFFDDD8F0),
     onSurface = Color(0xFF171A24),
-    onSurfaceVariant = Color(0xFF5A6070)
+    onSurfaceVariant = Color(0xFF5A6070),
+    outline = Color(0xFF8A90A8),
+    outlineVariant = Color(0xFFC9C4E4)
 )
 
 // 2026 redesign palette: deep navy surfaces, indigo actions,
@@ -43,7 +45,9 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHigh = Color(0xFF20273C),
     surfaceContainerHighest = Color(0xFF2A3250),
     onSurface = Color(0xFFF2F2F2),
-    onSurfaceVariant = Color(0xFF9AA3B8)
+    onSurfaceVariant = Color(0xFF9AA3B8),
+    outline = Color(0xFF5A6480),
+    outlineVariant = Color(0xFF2E3752)
 )
 
 @Composable
