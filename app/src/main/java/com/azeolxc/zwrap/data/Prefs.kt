@@ -29,6 +29,17 @@ class Prefs(context: Context) {
         get() = prefs.getString(KEY_LAST_PATH, null)
         set(value) = prefs.edit().putString(KEY_LAST_PATH, value).apply()
 
+    // Null follows the system theme until the user picks one.
+    var darkTheme: Boolean?
+        get() = if (prefs.contains(KEY_DARK_THEME)) {
+            prefs.getBoolean(KEY_DARK_THEME, true)
+        } else {
+            null
+        }
+        set(value) = prefs.edit().apply {
+            if (value == null) remove(KEY_DARK_THEME) else putBoolean(KEY_DARK_THEME, value)
+        }.apply()
+
     var rootEnabled: Boolean
         get() = prefs.getBoolean(KEY_ROOT, false)
         set(value) = prefs.edit().putBoolean(KEY_ROOT, value).apply()
@@ -50,5 +61,6 @@ class Prefs(context: Context) {
         const val KEY_LAST_PATH = "last_path"
         const val KEY_BOOKMARKS = "bookmarks"
         const val KEY_ROOT = "root_enabled"
+        const val KEY_DARK_THEME = "dark_theme"
     }
 }
