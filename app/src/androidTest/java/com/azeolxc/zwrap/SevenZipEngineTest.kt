@@ -61,4 +61,30 @@ class SevenZipEngineTest {
         assertTrue("extracted hello.txt not found under $outDir", extractedFile != null)
         assertEquals("ZWrap engine spike", extractedFile!!.readText())
     }
+
+    @Test
+    fun createAndExtractZstd() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val work = File(context.cacheDir, "zstd-spike").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val source = File(work, "data.txt").apply {
+            writeText("ZWrap zstd ".repeat(1000))
+        }
+        val archive = File(work, "data.txt.zst")
+        val created = SevenZip.compressZstd(source, archive, 5)
+        assertTrue(created.output, created.isSuccess)
+        assertTrue(archive.isFile && archive.length() < source.length())
+
+        val outDir = File(work, "out").apply { mkdirs() }
+        val extracted = SevenZip.run(
+            listOf("x", "-y", "-o${outDir.absolutePath}", archive.absolutePath)
+        )
+        assertTrue(extracted.output, extracted.isSuccess)
+        val extractedFile = outDir.walkTopDown()
+            .firstOrNull { it.isFile && it.name == "data.txt" }
+        assertTrue("extracted data.txt not found under $outDir", extractedFile != null)
+        assertEquals(source.readText(), extractedFile!!.readText())
+    }
 }
