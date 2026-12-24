@@ -190,6 +190,36 @@ fun ZWrapApp(
     var searchFilter by remember { mutableStateOf<String?>(null) }
     var fabExpanded by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<String?>(null) }
+    var dialogClosing by remember { mutableStateOf(false) }
+    var viewMenuClosing by remember { mutableStateOf(false) }
+    var overflowMenuClosing by remember { mutableStateOf(false) }
+    fun closeDialog() {
+        if (dialog == null || dialogClosing) return
+        dialogClosing = true
+        scope.launch {
+            kotlinx.coroutines.delay(160)
+            dialog = null
+            dialogClosing = false
+        }
+    }
+    fun closeViewMenu() {
+        if (!showViewMenu || viewMenuClosing) return
+        viewMenuClosing = true
+        scope.launch {
+            kotlinx.coroutines.delay(150)
+            closeViewMenu()
+            viewMenuClosing = false
+        }
+    }
+    fun closeOverflowMenu() {
+        if (!showOverflowMenu || overflowMenuClosing) return
+        overflowMenuClosing = true
+        scope.launch {
+            kotlinx.coroutines.delay(150)
+            closeOverflowMenu()
+            overflowMenuClosing = false
+        }
+    }
     var dialogEntry by remember { mutableStateOf<FileEntry?>(null) }
     var dialogText by remember { mutableStateOf("") }
     var archiveFile by remember { mutableStateOf<File?>(null) }
@@ -943,7 +973,8 @@ fun ZWrapApp(
                                     }
                                     SpringMenu(
                                         expanded = showViewMenu,
-                                        onDismissRequest = { showViewMenu = false }
+                                        closing = viewMenuClosing,
+                                        onDismissRequest = { closeViewMenu() }
                                     ) {
                                         Column(
                                             modifier = Modifier
@@ -1090,17 +1121,17 @@ fun ZWrapApp(
                                                         bookmarks + currentDir.absolutePath
                                                     prefs.bookmarks = bookmarks
                                                 }
-                                                showViewMenu = false
+                                                closeViewMenu()
                                             }
                                             MenuActionRow(SelectVector, "Select all") {
                                                 selection = entries
                                                     .map { it.file.absolutePath }.toSet()
-                                                showViewMenu = false
+                                                closeViewMenu()
                                             }
                                             MenuActionRow(RefreshVector, "Refresh") {
                                                 refreshVolumes()
                                                 scope.launch { loadEntries() }
-                                                showViewMenu = false
+                                                closeViewMenu()
                                             }
                                         }
                                     }
@@ -1114,8 +1145,9 @@ fun ZWrapApp(
                                     }
                                     SpringMenu(
                                         expanded = showOverflowMenu,
+                                        closing = overflowMenuClosing,
                                         onDismissRequest = {
-                                            showOverflowMenu = false
+                                            closeOverflowMenu()
                                         }
                                     ) {
                                         DropdownMenuItem(
@@ -1126,7 +1158,7 @@ fun ZWrapApp(
                                             onClick = {
                                                 selection =
                                                     entries.map { it.file.absolutePath }.toSet()
-                                                showOverflowMenu = false
+                                                closeOverflowMenu()
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1137,7 +1169,7 @@ fun ZWrapApp(
                                             onClick = {
                                                 dialogText = ""
                                                 dialog = "new-folder"
-                                                showOverflowMenu = false
+                                                closeOverflowMenu()
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1148,7 +1180,7 @@ fun ZWrapApp(
                                             onClick = {
                                                 dialogText = ""
                                                 dialog = "new-file"
-                                                showOverflowMenu = false
+                                                closeOverflowMenu()
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1160,7 +1192,7 @@ fun ZWrapApp(
                                                 dialogText = "archive"
                                                 createPassword = ""
                                                 dialog = "create-archive"
-                                                showOverflowMenu = false
+                                                closeOverflowMenu()
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1177,7 +1209,7 @@ fun ZWrapApp(
                                                 Icon(ShieldVector, contentDescription = null)
                                             },
                                             onClick = {
-                                                showOverflowMenu = false
+                                                closeOverflowMenu()
                                                 toggleRoot()
                                             }
                                         )
@@ -1188,7 +1220,7 @@ fun ZWrapApp(
                                             },
                                             onClick = {
                                                 dialog = "about"
-                                                showOverflowMenu = false
+                                                closeOverflowMenu()
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1203,7 +1235,7 @@ fun ZWrapApp(
                                                 )
                                             },
                                             onClick = {
-                                                showOverflowMenu = false
+                                                closeOverflowMenu()
                                                 (context as? android.app.Activity)?.finish()
                                             }
                                         )
@@ -1926,7 +1958,8 @@ fun ZWrapApp(
     when (dialog) {
         "about" -> {
             SpringDialog(
-                onDismissRequest = { dialog = null },
+                onDismissRequest = { closeDialog() },
+                closing = dialogClosing,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(28.dp),
                 title = null,
@@ -2042,7 +2075,7 @@ fun ZWrapApp(
                 },
                 confirmButton = {
                     Button(
-                        onClick = { dialog = null },
+                        onClick = { closeDialog() },
                         shape = CircleShape
                     ) { Text("OK") }
                 },
@@ -2065,7 +2098,8 @@ fun ZWrapApp(
         }
         "settings" -> {
             SpringDialog(
-                onDismissRequest = { dialog = null },
+                onDismissRequest = { closeDialog() },
+                closing = dialogClosing,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(24.dp),
                 title = { Text("Settings") },
@@ -2094,7 +2128,7 @@ fun ZWrapApp(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { dialog = null }) { Text("Close") }
+                    TextButton(onClick = { closeDialog() }) { Text("Close") }
                 }
             )
         }
@@ -2104,10 +2138,11 @@ fun ZWrapApp(
                 title = if (isFolder) "New folder" else "New file",
                 value = dialogText,
                 onValueChange = { dialogText = it },
-                onDismiss = { dialog = null },
+                onDismiss = { closeDialog() },
+                closing = dialogClosing,
                 onConfirm = {
                     val name = dialogText.trim()
-                    dialog = null
+                    closeDialog()
                     if (name.isNotEmpty()) {
                         runOperation(
                             {
@@ -2128,11 +2163,12 @@ fun ZWrapApp(
                 title = "Rename",
                 value = dialogText,
                 onValueChange = { dialogText = it },
-                onDismiss = { dialog = null },
+                onDismiss = { closeDialog() },
+                closing = dialogClosing,
                 onConfirm = {
                     val entry = dialogEntry
                     val name = dialogText.trim()
-                    dialog = null
+                    closeDialog()
                     selection = emptySet()
                     if (entry != null && name.isNotEmpty()) {
                         runOperation({ FileRepository.rename(entry, name) }, "Renamed")
@@ -2142,19 +2178,20 @@ fun ZWrapApp(
         }
         "delete" -> {
             SpringDialog(
-                onDismissRequest = { dialog = null },
+                onDismissRequest = { closeDialog() },
+                closing = dialogClosing,
                 title = { Text("Delete ${selectedEntries.size} item(s)?") },
                 text = { Text("This cannot be undone.") },
                 confirmButton = {
                     TextButton(onClick = {
                         val targets = selectedEntries
-                        dialog = null
+                        closeDialog()
                         selection = emptySet()
                         runOperation({ FileRepository.delete(targets) }, "Deleted")
                     }) { Text("Delete") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { dialog = null }) { Text("Cancel") }
+                    TextButton(onClick = { closeDialog() }) { Text("Cancel") }
                 }
             )
         }
@@ -2172,7 +2209,8 @@ fun ZWrapApp(
                     }
                 }
                 SpringDialog(
-                    onDismissRequest = { dialog = null },
+                    onDismissRequest = { closeDialog() },
+                closing = dialogClosing,
                     title = { Text(entry.name) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2197,14 +2235,15 @@ fun ZWrapApp(
                         }
                     },
                     confirmButton = {
-                        TextButton(onClick = { dialog = null }) { Text("Close") }
+                        TextButton(onClick = { closeDialog() }) { Text("Close") }
                     }
                 )
             }
         }
         "archive-password" -> {
             SpringDialog(
-                onDismissRequest = { dialog = null },
+                onDismissRequest = { closeDialog() },
+                closing = dialogClosing,
                 title = { Text("Archive password") },
                 text = {
                     OutlinedTextField(
@@ -2220,12 +2259,12 @@ fun ZWrapApp(
                     TextButton(onClick = {
                         val entry = dialogEntry
                         val password = dialogText
-                        dialog = null
+                        closeDialog()
                         if (entry != null) openArchive(entry.file, password)
                     }) { Text("Open") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { dialog = null }) { Text("Cancel") }
+                    TextButton(onClick = { closeDialog() }) { Text("Cancel") }
                 }
             )
         }
@@ -2233,7 +2272,8 @@ fun ZWrapApp(
             val entry = dialogEntry
             if (entry != null) {
                 SpringDialog(
-                    onDismissRequest = { dialog = null },
+                    onDismissRequest = { closeDialog() },
+                closing = dialogClosing,
                     title = { Text("Extract ${entry.name}") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2261,7 +2301,7 @@ fun ZWrapApp(
                     confirmButton = {
                         Column {
                             TextButton(onClick = {
-                                dialog = null
+                                closeDialog()
                                 selection = emptySet()
                                 busy = "Extracting"
                                 scope.launch {
@@ -2287,7 +2327,7 @@ fun ZWrapApp(
                                 }
                             }) { Text("Extract here") }
                             TextButton(onClick = {
-                                dialog = null
+                                closeDialog()
                                 selection = emptySet()
                                 busy = "Extracting"
                                 val destination = File(
@@ -2323,14 +2363,15 @@ fun ZWrapApp(
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { dialog = null }) { Text("Cancel") }
+                        TextButton(onClick = { closeDialog() }) { Text("Cancel") }
                     }
                 )
             }
         }
         "create-archive" -> {
             SpringDialog(
-                onDismissRequest = { dialog = null },
+                onDismissRequest = { closeDialog() },
+                closing = dialogClosing,
                 title = { Text("New archive") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2433,7 +2474,7 @@ fun ZWrapApp(
                                 currentDir,
                                 dialogText.trim() + "." + extension
                             )
-                            dialog = null
+                            closeDialog()
                             selection = emptySet()
                             busy = "Creating archive"
                             scope.launch {
@@ -2467,7 +2508,7 @@ fun ZWrapApp(
                     ) { Text("Create") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { dialog = null }) { Text("Cancel") }
+                    TextButton(onClick = { closeDialog() }) { Text("Cancel") }
                 }
             )
         }
@@ -2726,6 +2767,7 @@ private fun toggle(selection: Set<String>, entry: FileEntry): Set<String> {
 @Composable
 private fun SpringDialog(
     onDismissRequest: () -> Unit,
+    closing: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(28.dp),
     title: (@Composable () -> Unit)? = null,
@@ -2735,6 +2777,7 @@ private fun SpringDialog(
 ) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
+    LaunchedEffect(closing) { if (closing) shown = false }
     Dialog(onDismissRequest = onDismissRequest) {
         AnimatedVisibility(
             visible = shown,
@@ -2786,20 +2829,15 @@ private fun SpringDialog(
 @Composable
 private fun SpringMenu(
     expanded: Boolean,
+    closing: Boolean = false,
     onDismissRequest: () -> Unit,
     content: @Composable () -> Unit
 ) {
     if (!expanded) return
     var shown by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { shown = true }
-    val close = {
-        shown = false
-        scope.launch {
-            kotlinx.coroutines.delay(150)
-            onDismissRequest()
-        }
-    }
+    LaunchedEffect(closing) { if (closing) shown = false }
+    val close = { onDismissRequest() }
     Popup(
         alignment = Alignment.TopEnd,
         offset = IntOffset(0, 10),
@@ -3244,10 +3282,12 @@ private fun NameDialog(
     value: String,
     onValueChange: (String) -> Unit,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    closing: Boolean = false
 ) {
     SpringDialog(
         onDismissRequest = onDismiss,
+        closing = closing,
         title = { Text(title) },
         text = {
             OutlinedTextField(
