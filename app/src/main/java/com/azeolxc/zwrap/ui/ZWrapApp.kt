@@ -405,6 +405,30 @@ fun ZWrapApp(
         }
     }
 
+
+    fun toggleRoot() {
+        if (rootEnabled) {
+            rootEnabled = false
+            prefs.rootEnabled = false
+        } else {
+            scope.launch {
+                val granted = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val process = ProcessBuilder("su", "-c", "id")
+                            .redirectErrorStream(true).start()
+                        val output = process.inputStream.bufferedReader().readText()
+                        process.waitFor() == 0 && output.contains("uid=0")
+                    }.getOrDefault(false)
+                }
+                rootEnabled = granted
+                prefs.rootEnabled = granted
+                snackbar.showSnackbar(
+                    if (granted) "Root enabled" else "Root access denied or unavailable"
+                )
+            }
+        }
+    }
+
     BackHandler(enabled = archiveFile != null) { archiveFile = null }
     BackHandler(enabled = safTree != null || searchQuery != null || selection.isNotEmpty()) {
         when {
