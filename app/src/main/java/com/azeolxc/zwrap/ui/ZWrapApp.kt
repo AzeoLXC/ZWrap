@@ -282,6 +282,10 @@ fun ZWrapApp(
     LaunchedEffect(currentDir, sortMode, sortDescending, showHidden, searchQuery, searchFilter) {
         selection = emptySet()
         prefs.lastPath = currentDir.absolutePath
+        // Typing should not spawn a recursive search per keystroke.
+        if (!searchQuery.isNullOrBlank()) {
+            kotlinx.coroutines.delay(250)
+        }
         loadEntries()
     }
 
