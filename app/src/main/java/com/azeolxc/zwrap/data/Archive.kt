@@ -73,19 +73,28 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
  * (absolute paths or parent traversal) reject the whole extraction,
  * and absurd totals are refused before anything is written.
  */
+private val DRIVE_PREFIX = Regex("^[A-Za-z]:")
+
 fun validateExtraction(entries: List<ArchiveEntryInfo>): Result<Unit> {
     for (entry in entries) {
         val normalized = entry.path.replace('\\', '/')
         if (normalized.startsWith("/") ||
             normalized.split('/').any { it == ".." } ||
-            Regex("^[A-Za-z]:").containsMatchIn(normalized)
+            DRIVE_PREFIX.containsMatchIn(normalized)
         ) {
             return Result.failure(
                 IllegalStateException("Unsafe entry path: ${entry.path}")
             )
         }
     }
-    val total = entries.sumOf { it.size }
+    var total = 0L
+    for (entry in entries) {
+        total = if (Long.MAX_VALUE - total < entry.size) {
+            Long.MAX_VALUE
+        } else {
+            total + entry.size
+        }
+    }
     if (entries.size > 100_000) {
         return Result.failure(
             IllegalStateException("Archive has too many entries: ${entries.size}")
@@ -181,6 +190,21 @@ object ArchiveEngine {
         splitMegabytes: Int?,
         deleteSources: Boolean
     ): Result<File> {
+        if (output.exists()) {
+            return Result.failure(
+                IllegalStateException("${output.name} already exists")
+            )
+        }
+        val outputPath = output.absolutePath
+        if (sources.any {
+                outputPath == it.absolutePath ||
+                    outputPath.startsWith(it.absolutePath + "/")
+            }
+        ) {
+            return Result.failure(
+                IllegalStateException("Archive would contain itself")
+            )
+        }
         if (format in streamFormats) {
             return createStream(
                 sources, output, format, level, password,
@@ -239,6 +263,12 @@ object ArchiveEngine {
         if (tarFile.exists()) {
             return Result.failure(
                 IllegalStateException("${tarFile.name} already exists")
+            )
+        }
+        val finalCheck = File(parent, "$base.tar.${output.extension}")
+        if (finalCheck.exists()) {
+            return Result.failure(
+                IllegalStateException("${finalCheck.name} already exists")
             )
         }
         val tarResult = runCreate(
