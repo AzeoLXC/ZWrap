@@ -1,9 +1,8 @@
 package com.azeolxc.zwrap.data
 
 import java.io.File
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 data class FileEntry(
@@ -76,9 +75,13 @@ fun formatSize(bytes: Long): String {
     return String.format(Locale.US, "%.1f %s", value, units[unit])
 }
 
-private val dateFormat = DateTimeFormatter
-    .ofPattern("dd/MM/yyyy HH:mm", Locale.getDefault())
-    .withZone(ZoneId.systemDefault())
+// SimpleDateFormat is not thread-safe and java.time needs API 26,
+// so format under a lock to stay safe on minSdk 24.
+private val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
 
 fun formatDate(millis: Long): String =
-    if (millis <= 0) "-" else dateFormat.format(Instant.ofEpochMilli(millis))
+    if (millis <= 0) {
+        "-"
+    } else {
+        synchronized(dateFormat) { dateFormat.format(Date(millis)) }
+    }
