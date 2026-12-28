@@ -1,8 +1,9 @@
 package com.azeolxc.zwrap.data
 
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 data class FileEntry(
@@ -26,26 +27,27 @@ fun sortEntries(
     mode: SortMode,
     descending: Boolean
 ): List<FileEntry> {
+    // Lowercase keys are computed once per entry, not per comparison.
+    val keyed = entries.map { it to it.name.lowercase(Locale.ROOT) }
     val comparator = when (mode) {
-        SortMode.NAME -> compareBy<FileEntry> { it.name.lowercase(Locale.ROOT) }
-        SortMode.SIZE -> compareBy<FileEntry> { it.size }
-            .thenBy { it.name.lowercase(Locale.ROOT) }
-        SortMode.DATE -> compareBy<FileEntry> { it.modified }
-            .thenBy { it.name.lowercase(Locale.ROOT) }
-        SortMode.TYPE -> compareBy<FileEntry> { it.extension }
-            .thenBy { it.name.lowercase(Locale.ROOT) }
+        SortMode.NAME -> compareBy<Pair<FileEntry, String>> { it.second }
+        SortMode.SIZE -> compareBy<Pair<FileEntry, String>> { it.first.size }
+            .thenBy { it.second }
+        SortMode.DATE -> compareBy<Pair<FileEntry, String>> { it.first.modified }
+            .thenBy { it.second }
+        SortMode.TYPE -> compareBy<Pair<FileEntry, String>> { it.first.extension }
+            .thenBy { it.second }
     }
     // Folders always stay on top, like the reference layout, whichever
     // direction the files themselves are sorted in.
-    val folders = entries.filter { it.isDirectory }
-    val files = entries.filterNot { it.isDirectory }
-    val sortedFolders = folders.sortedWith(comparator)
-    val sortedFiles = files.sortedWith(comparator)
-    return if (descending) {
-        sortedFolders.reversed() + sortedFiles.reversed()
+    val folders = keyed.filter { it.first.isDirectory }.sortedWith(comparator)
+    val files = keyed.filterNot { it.first.isDirectory }.sortedWith(comparator)
+    val ordered = if (descending) {
+        folders.reversed() + files.reversed()
     } else {
-        sortedFolders + sortedFiles
+        folders + files
     }
+    return ordered.map { it.first }
 }
 
 fun breadcrumbSegments(path: String): List<Pair<String, String>> {
@@ -74,7 +76,9 @@ fun formatSize(bytes: Long): String {
     return String.format(Locale.US, "%.1f %s", value, units[unit])
 }
 
-private val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+private val dateFormat = DateTimeFormatter
+    .ofPattern("dd/MM/yyyy HH:mm", Locale.getDefault())
+    .withZone(ZoneId.systemDefault())
 
 fun formatDate(millis: Long): String =
-    if (millis <= 0) "-" else dateFormat.format(Date(millis))
+    if (millis <= 0) "-" else dateFormat.format(Instant.ofEpochMilli(millis))
