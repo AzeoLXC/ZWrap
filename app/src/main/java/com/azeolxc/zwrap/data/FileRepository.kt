@@ -1,9 +1,15 @@
 package com.azeolxc.zwrap.data
 
 import java.io.File
-import java.nio.file.Files
+import android.system.Os
+import android.system.OsConstants
 
 object FileRepository {
+
+    // java.nio.file needs API 26; Os.lstat works from API 21.
+    private fun isSymlink(file: File): Boolean = runCatching {
+        OsConstants.S_ISLNK(Os.lstat(file.absolutePath).st_mode)
+    }.getOrDefault(false)
 
     fun list(directory: File, showHidden: Boolean): List<FileEntry> {
         val children = directory.listFiles() ?: return emptyList()
@@ -80,7 +86,7 @@ object FileRepository {
                     )
                     if (results.size >= limit) break
                 }
-                if (child.isDirectory && !Files.isSymbolicLink(child.toPath())) {
+                if (child.isDirectory && !isSymlink(child)) {
                     stack.add(child)
                 }
             }
@@ -163,7 +169,7 @@ object FileRepository {
     }
 
     private fun copyRecursively(source: File, target: File) {
-        check(!Files.isSymbolicLink(source.toPath())) {
+        check(!isSymlink(source)) {
             "Symbolic links are not copied: ${source.name}"
         }
         if (source.isDirectory) {
@@ -188,7 +194,7 @@ object FileRepository {
             val current = stack.removeLast()
             current.listFiles()?.forEach { child ->
                 if (child.isDirectory &&
-                    !Files.isSymbolicLink(child.toPath())
+                    !isSymlink(child)
                 ) {
                     stack.add(child)
                 } else if (!child.isDirectory) {
