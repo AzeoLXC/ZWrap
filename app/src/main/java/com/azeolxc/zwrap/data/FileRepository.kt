@@ -1,6 +1,7 @@
 package com.azeolxc.zwrap.data
 
 import java.io.File
+import java.nio.file.Files
 
 object FileRepository {
 
@@ -79,13 +80,25 @@ object FileRepository {
                     )
                     if (results.size >= limit) break
                 }
-                if (child.isDirectory) stack.add(child)
+                if (child.isDirectory && !Files.isSymbolicLink(child.toPath())) {
+                    stack.add(child)
+                }
             }
         }
         return results
     }
 
+    private fun checkedName(name: String): String {
+        val clean = name.trim()
+        check(clean.isNotEmpty() && clean != "." && clean != ".." &&
+            !clean.contains('/') && !clean.contains('\\')) {
+            "Invalid name: $name"
+        }
+        return clean
+    }
+
     fun createFolder(parent: File, name: String): Result<File> = runCatching {
+        val name = checkedName(name)
         val target = File(parent, name)
         check(!target.exists()) { "Already exists: $name" }
         check(target.mkdirs()) { "Could not create folder" }
@@ -93,6 +106,7 @@ object FileRepository {
     }
 
     fun createFile(parent: File, name: String): Result<File> = runCatching {
+        val name = checkedName(name)
         val target = File(parent, name)
         check(!target.exists()) { "Already exists: $name" }
         check(target.createNewFile()) { "Could not create file" }
@@ -100,6 +114,7 @@ object FileRepository {
     }
 
     fun rename(entry: FileEntry, newName: String): Result<File> = runCatching {
+        val newName = checkedName(newName)
         val target = File(entry.file.parentFile, newName)
         check(!target.exists()) { "Already exists: $newName" }
         check(entry.file.renameTo(target)) { "Rename failed" }
@@ -135,7 +150,12 @@ object FileRepository {
                 done++
                 continue
             }
-            copyRecursively(entry.file, target)
+            try {
+                copyRecursively(entry.file, target)
+            } catch (error: Throwable) {
+                target.deleteRecursively()
+                throw error
+            }
             if (move) entry.file.deleteRecursively()
             done++
         }
@@ -143,6 +163,9 @@ object FileRepository {
     }
 
     private fun copyRecursively(source: File, target: File) {
+        check(!Files.isSymbolicLink(source.toPath())) {
+            "Symbolic links are not copied: ${source.name}"
+        }
         if (source.isDirectory) {
             check(target.mkdirs() || target.isDirectory) { "Could not create ${target.name}" }
             source.listFiles()?.forEach { child ->
@@ -164,7 +187,13 @@ object FileRepository {
         while (stack.isNotEmpty()) {
             val current = stack.removeLast()
             current.listFiles()?.forEach { child ->
-                if (child.isDirectory) stack.add(child) else total += child.length()
+                if (child.isDirectory &&
+                    !Files.isSymbolicLink(child.toPath())
+                ) {
+                    stack.add(child)
+                } else if (!child.isDirectory) {
+                    total += child.length()
+                }
             }
         }
         return total
