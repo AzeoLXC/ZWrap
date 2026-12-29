@@ -49,6 +49,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -140,9 +141,19 @@ import com.azeolxc.zwrap.data.hasAllFilesAccess
 import com.azeolxc.zwrap.data.listStorageVolumes
 import com.azeolxc.zwrap.data.sortEntries
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val AUDIO_EXTENSIONS =
+    setOf("MP3", "FLAC", "OGG", "WAV", "M4A", "AAC")
+private val DOCUMENT_EXTENSIONS =
+    setOf("PDF", "DOC", "DOCX", "XLS", "XLSX", "TXT", "MD")
+private val IMAGE_EXTENSIONS =
+    setOf("JPG", "JPEG", "PNG", "GIF", "WEBP", "BMP")
+private val VIDEO_EXTENSIONS =
+    setOf("MP4", "MKV", "AVI", "MOV", "WEBM")
 
 private data class ClipboardState(val entries: List<FileEntry>, val move: Boolean)
 
@@ -243,8 +254,13 @@ fun ZWrapApp(
     suspend fun loadEntries() {
         loading = true
         val query = searchQuery
-        val loaded = withContext(Dispatchers.IO) {
-            if (query.isNullOrBlank()) {
+        val filter = searchFilter
+        val mode = sortMode
+        val descending = sortDescending
+        // Listing, filtering, and sorting all run off the main
+        // thread; only the finished list is published to state.
+        entries = withContext(Dispatchers.IO) {
+            val loaded = if (query.isNullOrBlank()) {
                 val normal = FileRepository.list(currentDir, showHidden)
                 if (normal.isEmpty() && rootEnabled &&
                     !currentDir.absolutePath.startsWith("/storage")
@@ -256,26 +272,19 @@ fun ZWrapApp(
             } else {
                 FileRepository.search(currentDir, query, showHidden)
             }
+            // FileEntry.extension is uppercase, so compare uppercase.
+            val filtered = when (filter) {
+                "Folder" -> loaded.filter { it.isDirectory }
+                "APK" -> loaded.filter { it.extension == "APK" }
+                "Archive" -> loaded.filter { !it.isDirectory && isArchive(it.file) }
+                "Audio" -> loaded.filter { it.extension in AUDIO_EXTENSIONS }
+                "Document" -> loaded.filter { it.extension in DOCUMENT_EXTENSIONS }
+                "Image" -> loaded.filter { it.extension in IMAGE_EXTENSIONS }
+                "Video" -> loaded.filter { it.extension in VIDEO_EXTENSIONS }
+                else -> loaded
+            }
+            sortEntries(filtered, mode, descending)
         }
-        val filtered = when (searchFilter) {
-            "Folder" -> loaded.filter { it.isDirectory }
-            "APK" -> loaded.filter { it.extension == "apk" }
-            "Archive" -> loaded.filter { !it.isDirectory && isArchive(it.file) }
-            "Audio" -> loaded.filter {
-                it.extension in setOf("mp3", "flac", "ogg", "wav", "m4a", "aac")
-            }
-            "Document" -> loaded.filter {
-                it.extension in setOf("pdf", "doc", "docx", "xls", "xlsx", "txt", "md")
-            }
-            "Image" -> loaded.filter {
-                it.extension in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
-            }
-            "Video" -> loaded.filter {
-                it.extension in setOf("mp4", "mkv", "avi", "mov", "webm")
-            }
-            else -> loaded
-        }
-        entries = sortEntries(filtered, sortMode, sortDescending)
         loading = false
     }
 
@@ -293,35 +302,45 @@ fun ZWrapApp(
         val tree = safTree ?: return
         val parentId = safStack.lastOrNull()?.first
             ?: DocumentsContract.getTreeDocumentId(tree)
-        safEntries = withContext(Dispatchers.IO) {
-            val childrenUri =
-                DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-            val result = mutableListOf<SafEntry>()
-            context.contentResolver.query(
-                childrenUri,
-                arrayOf(
-                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                    DocumentsContract.Document.COLUMN_MIME_TYPE,
-                    DocumentsContract.Document.COLUMN_SIZE
-                ),
-                null, null, null
-            )?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    result += SafEntry(
-                        documentId = cursor.getString(0) ?: "",
-                        name = cursor.getString(1) ?: "",
-                        isDirectory = cursor.getString(2) ==
-                            DocumentsContract.Document.MIME_TYPE_DIR,
-                        size = if (cursor.isNull(3)) 0L else cursor.getLong(3)
-                    )
+        val loaded = runCatching {
+            withContext(Dispatchers.IO) {
+                val childrenUri =
+                    DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+                val result = mutableListOf<SafEntry>()
+                context.contentResolver.query(
+                    childrenUri,
+                    arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE,
+                        DocumentsContract.Document.COLUMN_SIZE
+                    ),
+                    null, null, null
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        result += SafEntry(
+                            documentId = cursor.getString(0) ?: "",
+                            name = cursor.getString(1) ?: "",
+                            isDirectory = cursor.getString(2) ==
+                                DocumentsContract.Document.MIME_TYPE_DIR,
+                            size = if (cursor.isNull(3)) 0L else cursor.getLong(3)
+                        )
+                    }
+                }
+                result.sortedWith(
+                    compareByDescending<SafEntry> { it.isDirectory }
+                        .thenBy { it.name.lowercase() }
+                )
+            }
+        }
+        loaded.onSuccess { safEntries = it }
+            .onFailure { error ->
+                if (error is CancellationException) throw error
+                safEntries = emptyList()
+                scope.launch {
+                    snackbar.showSnackbar("Could not read this folder")
                 }
             }
-            result.sortedWith(
-                compareByDescending<SafEntry> { it.isDirectory }
-                    .thenBy { it.name.lowercase() }
-            )
-        }
     }
 
     LaunchedEffect(safTree, safStack) { loadSaf() }
@@ -345,6 +364,7 @@ fun ZWrapApp(
     fun navigateTo(dir: File) {
         safTree = null
         searchQuery = null
+        searchFilter = null
         currentDir = dir
         scope.launch { drawerState.close() }
     }
@@ -428,6 +448,8 @@ fun ZWrapApp(
             }
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             context.startActivity(Intent.createChooser(intent, "Share"))
+        }.onFailure {
+            scope.launch { snackbar.showSnackbar("Could not share these files") }
         }
     }
 
@@ -459,7 +481,10 @@ fun ZWrapApp(
     BackHandler(enabled = safTree != null || searchQuery != null || selection.isNotEmpty()) {
         when {
             selection.isNotEmpty() -> selection = emptySet()
-            searchQuery != null -> searchQuery = null
+            searchQuery != null -> {
+                searchQuery = null
+                searchFilter = null
+            }
             safStack.isNotEmpty() -> safStack = safStack.dropLast(1)
             else -> safTree = null
         }
@@ -748,7 +773,10 @@ fun ZWrapApp(
                                 when {
                                     archiveFile != null -> archiveFile = null
                                     selection.isNotEmpty() -> selection = emptySet()
-                                    searchQuery != null -> searchQuery = null
+                                    searchQuery != null -> {
+                                        searchQuery = null
+                                        searchFilter = null
+                                    }
                                     safStack.isNotEmpty() ->
                                         safStack = safStack.dropLast(1)
                                     safTree != null -> safTree = null
@@ -1579,7 +1607,10 @@ fun ZWrapApp(
                                 }
                             }
                             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                items(archiveEntries, key = { it.path }) { entry ->
+                                itemsIndexed(
+                                    archiveEntries,
+                                    key = { index, entry -> "$index:${entry.path}" }
+                                ) { _, entry ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
