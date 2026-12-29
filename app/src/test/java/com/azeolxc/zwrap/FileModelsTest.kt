@@ -8,7 +8,10 @@ import com.azeolxc.zwrap.data.breadcrumbSegments
 import com.azeolxc.zwrap.data.dedupeVolumes
 import com.azeolxc.zwrap.data.sortEntries
 import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FileModelsTest {
@@ -86,5 +89,36 @@ class FileModelsTest {
         assertEquals(12345L, file?.size)
         assertEquals(1735689600000L, file?.modified)
         assertEquals(null, FileRepository.parseRootStatLine("garbage"))
+    }
+
+    @Test
+    fun pasteFolderIntoItselfIsRejected() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val folder = File(root, "folder").apply { mkdirs() }
+            File(folder, "a.txt").writeText("x")
+            val entry = FileEntry(folder, true, 0, 0, null)
+            // Destination == the folder itself used to recurse forever.
+            assertTrue(
+                FileRepository.transfer(listOf(entry), folder, move = false)
+                    .isFailure
+            )
+            assertFalse(File(folder, "folder").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun deleteTreeRemovesNestedContents() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val nested = File(root, "a/b").apply { mkdirs() }
+            File(nested, "c.txt").writeText("x")
+            assertTrue(FileRepository.deleteTree(File(root, "a")))
+            assertFalse(File(root, "a").exists())
+        } finally {
+            root.deleteRecursively()
+        }
     }
 }
