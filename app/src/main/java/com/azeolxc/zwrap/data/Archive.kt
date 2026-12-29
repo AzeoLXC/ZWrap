@@ -7,7 +7,9 @@ data class ArchiveEntryInfo(
     val path: String,
     val size: Long,
     val isDirectory: Boolean,
-    val modified: String
+    val modified: String,
+    // Symlink/hardlink target as listed by 7-Zip, empty for plain entries.
+    val link: String = ""
 )
 
 val ARCHIVE_EXTENSIONS = setOf(
@@ -30,13 +32,14 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
     var size = 0L
     var folder = false
     var modified = ""
+    var link = ""
 
     fun flush() {
         val p = path
         if (p != null) {
-            entries += ArchiveEntryInfo(p, size, folder, modified)
+            entries += ArchiveEntryInfo(p, size, folder, modified, link)
         }
-        path = null; size = 0L; folder = false; modified = ""
+        path = null; size = 0L; folder = false; modified = ""; link = ""
     }
 
     for (rawLine in output.lineSequence()) {
@@ -61,6 +64,8 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
                 }
             line.startsWith("Modified = ") ->
                 modified = line.removePrefix("Modified = ").trim()
+            line.startsWith("Link = ") ->
+                link = line.removePrefix("Link = ").trim()
             line.isEmpty() -> flush()
         }
     }
@@ -84,6 +89,23 @@ fun validateExtraction(entries: List<ArchiveEntryInfo>): Result<Unit> {
         ) {
             return Result.failure(
                 IllegalStateException("Unsafe entry path: ${entry.path}")
+            )
+        }
+        // A link entry pointing outside would let a later entry
+        // write through it, escaping the destination despite a
+        // clean entry path.
+        val link = entry.link.replace('\\', '/')
+        if (link.isNotEmpty() && (link.startsWith("/") ||
+                link.split('/').any { it == ".." } ||
+                DRIVE_PREFIX.containsMatchIn(link))
+        ) {
+            return Result.failure(
+                IllegalStateException("Unsafe link target: ${entry.path}")
+            )
+        }
+        if (entry.size < 0) {
+            return Result.failure(
+                IllegalStateException("Invalid entry size: ${entry.path}")
             )
         }
     }
@@ -195,6 +217,13 @@ object ArchiveEngine {
                 IllegalStateException("${output.name} already exists")
             )
         }
+        if (splitMegabytes != null && splitMegabytes > 0 &&
+            File(output.absolutePath + ".001").exists()
+        ) {
+            return Result.failure(
+                IllegalStateException("${output.name}.001 already exists")
+            )
+        }
         val outputPath = output.absolutePath
         if (sources.any {
                 outputPath == it.absolutePath ||
@@ -223,6 +252,9 @@ object ArchiveEngine {
         return if (result.isSuccess) {
             Result.success(output)
         } else {
+            // The output did not exist before this call, so anything
+            // left behind is a partial archive that would block retry.
+            removePartialOutput(output)
             Result.failure(
                 IllegalStateException(
                     result.output.lineSequence().lastOrNull { it.isNotBlank() }
@@ -271,6 +303,13 @@ object ArchiveEngine {
                 IllegalStateException("${finalCheck.name} already exists")
             )
         }
+        if (splitMegabytes != null && splitMegabytes > 0 &&
+            File(finalCheck.absolutePath + ".001").exists()
+        ) {
+            return Result.failure(
+                IllegalStateException("${finalCheck.name}.001 already exists")
+            )
+        }
         val tarResult = runCreate(
             sources, tarFile, "tar", 0, null, false, null, false
         )
@@ -296,6 +335,7 @@ object ArchiveEngine {
         }
         if (!result.isSuccess) {
             tarFile.delete()
+            removePartialOutput(finalOutput)
             return Result.failure(
                 IllegalStateException(
                     result.output.lineSequence().lastOrNull { it.isNotBlank() }
@@ -304,9 +344,23 @@ object ArchiveEngine {
             )
         }
         if (deleteSources) {
-            sources.forEach { it.deleteRecursively() }
+            sources.forEach { FileRepository.deleteTree(it) }
         }
         return Result.success(finalOutput)
+    }
+
+    private fun removePartialOutput(output: File) {
+        output.delete()
+        // Split volumes land beside the base name as name.001, .002...
+        val parent = output.parentFile ?: return
+        val prefix = output.name + "."
+        parent.listFiles()?.forEach { file ->
+            if (file.name.startsWith(prefix) &&
+                file.name.removePrefix(prefix).all { it.isDigit() }
+            ) {
+                file.delete()
+            }
+        }
     }
 
     private fun runCreate(
