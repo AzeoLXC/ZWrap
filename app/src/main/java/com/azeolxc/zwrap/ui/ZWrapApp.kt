@@ -2584,205 +2584,240 @@ private fun lineIcon(name: String, draw: PathBuilder.() -> Unit): ImageVector =
         ) { draw() }
     }.build()
 
-private val PhoneVector get() = lineIcon("Phone") {
-    moveTo(7f, 3f); horizontalLineTo(17f); verticalLineTo(21f); horizontalLineTo(7f); close()
-    moveTo(10.5f, 18f); horizontalLineTo(13.5f)
+private val PhoneVector by lazy { lineIcon("Phone") {
+        moveTo(7f, 3f); horizontalLineTo(17f); verticalLineTo(21f); horizontalLineTo(7f); close()
+        moveTo(10.5f, 18f); horizontalLineTo(13.5f)
+    }
 }
-private val SdCardVector get() = lineIcon("SdCard") {
-    moveTo(7f, 3f); horizontalLineTo(14f); lineTo(18f, 7f); verticalLineTo(21f)
-    horizontalLineTo(7f); close()
-    moveTo(10f, 7f); verticalLineTo(11f); moveTo(13.5f, 7f); verticalLineTo(11f)
+private val SdCardVector by lazy { lineIcon("SdCard") {
+        moveTo(7f, 3f); horizontalLineTo(14f); lineTo(18f, 7f); verticalLineTo(21f)
+        horizontalLineTo(7f); close()
+        moveTo(10f, 7f); verticalLineTo(11f); moveTo(13.5f, 7f); verticalLineTo(11f)
+    }
 }
-private val TerminalVector get() = lineIcon("Terminal") {
-    moveTo(3f, 5f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
-    moveTo(7f, 9.5f); lineTo(10.5f, 12f); lineTo(7f, 14.5f)
-    moveTo(13f, 15f); horizontalLineTo(17f)
+private val TerminalVector by lazy { lineIcon("Terminal") {
+        moveTo(3f, 5f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
+        moveTo(7f, 9.5f); lineTo(10.5f, 12f); lineTo(7f, 14.5f)
+        moveTo(13f, 15f); horizontalLineTo(17f)
+    }
 }
-private val DownloadVector get() = lineIcon("Download") {
-    moveTo(12f, 4f); verticalLineTo(15f)
-    moveTo(7f, 10.5f); lineTo(12f, 15.5f); lineTo(17f, 10.5f)
-    moveTo(5f, 20f); horizontalLineTo(19f)
+private val DownloadVector by lazy { lineIcon("Download") {
+        moveTo(12f, 4f); verticalLineTo(15f)
+        moveTo(7f, 10.5f); lineTo(12f, 15.5f); lineTo(17f, 10.5f)
+        moveTo(5f, 20f); horizontalLineTo(19f)
+    }
 }
-private val DocumentVector get() = lineIcon("Document") {
-    moveTo(7f, 3f); horizontalLineTo(14f); lineTo(18f, 7f); verticalLineTo(21f)
-    horizontalLineTo(7f); close()
-    moveTo(14f, 3f); verticalLineTo(7f); horizontalLineTo(18f)
-    moveTo(10f, 12f); horizontalLineTo(15f); moveTo(10f, 16f); horizontalLineTo(15f)
+private val DocumentVector by lazy { lineIcon("Document") {
+        moveTo(7f, 3f); horizontalLineTo(14f); lineTo(18f, 7f); verticalLineTo(21f)
+        horizontalLineTo(7f); close()
+        moveTo(14f, 3f); verticalLineTo(7f); horizontalLineTo(18f)
+        moveTo(10f, 12f); horizontalLineTo(15f); moveTo(10f, 16f); horizontalLineTo(15f)
+    }
 }
-private val CameraVector get() = lineIcon("Camera") {
-    moveTo(3f, 8f); horizontalLineTo(7f); lineTo(9f, 5.5f); horizontalLineTo(15f)
-    lineTo(17f, 8f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
-    moveTo(9f, 13.5f); arcTo(3f, 3f, 0f, true, true, 15f, 13.5f)
-    arcTo(3f, 3f, 0f, true, true, 9f, 13.5f)
+private val CameraVector by lazy { lineIcon("Camera") {
+        moveTo(3f, 8f); horizontalLineTo(7f); lineTo(9f, 5.5f); horizontalLineTo(15f)
+        lineTo(17f, 8f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
+        moveTo(9f, 13.5f); arcTo(3f, 3f, 0f, true, true, 15f, 13.5f)
+        arcTo(3f, 3f, 0f, true, true, 9f, 13.5f)
+    }
 }
-private val ImageVectorIcon get() = lineIcon("Image") {
-    moveTo(3f, 5f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
-    moveTo(4f, 17f); lineTo(10f, 11f); lineTo(14f, 15f); lineTo(17f, 12.5f); lineTo(20f, 15.5f)
-    moveTo(8f, 9f); horizontalLineTo(8.1f)
+private val ImageVectorIcon by lazy { lineIcon("Image") {
+        moveTo(3f, 5f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
+        moveTo(4f, 17f); lineTo(10f, 11f); lineTo(14f, 15f); lineTo(17f, 12.5f); lineTo(20f, 15.5f)
+        moveTo(8f, 9f); horizontalLineTo(8.1f)
+    }
 }
-private val MusicVector get() = lineIcon("Music") {
-    moveTo(9f, 18f); verticalLineTo(6f); lineTo(19f, 4f); verticalLineTo(16f)
-    moveTo(6.5f, 18f); arcTo(2.5f, 2.5f, 0f, true, true, 11.5f, 18f)
-    arcTo(2.5f, 2.5f, 0f, true, true, 6.5f, 18f)
-    moveTo(16.5f, 16f); arcTo(2.5f, 2.5f, 0f, true, true, 21.5f, 16f)
-    arcTo(2.5f, 2.5f, 0f, true, true, 16.5f, 16f)
+private val MusicVector by lazy { lineIcon("Music") {
+        moveTo(9f, 18f); verticalLineTo(6f); lineTo(19f, 4f); verticalLineTo(16f)
+        moveTo(6.5f, 18f); arcTo(2.5f, 2.5f, 0f, true, true, 11.5f, 18f)
+        arcTo(2.5f, 2.5f, 0f, true, true, 6.5f, 18f)
+        moveTo(16.5f, 16f); arcTo(2.5f, 2.5f, 0f, true, true, 21.5f, 16f)
+        arcTo(2.5f, 2.5f, 0f, true, true, 16.5f, 16f)
+    }
 }
-private val MovieVector get() = lineIcon("Movie") {
-    moveTo(3f, 5f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
-    moveTo(8f, 5f); verticalLineTo(19f); moveTo(16f, 5f); verticalLineTo(19f)
-    moveTo(3f, 10f); horizontalLineTo(8f); moveTo(3f, 14f); horizontalLineTo(8f)
-    moveTo(16f, 10f); horizontalLineTo(21f); moveTo(16f, 14f); horizontalLineTo(21f)
+private val MovieVector by lazy { lineIcon("Movie") {
+        moveTo(3f, 5f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
+        moveTo(8f, 5f); verticalLineTo(19f); moveTo(16f, 5f); verticalLineTo(19f)
+        moveTo(3f, 10f); horizontalLineTo(8f); moveTo(3f, 14f); horizontalLineTo(8f)
+        moveTo(16f, 10f); horizontalLineTo(21f); moveTo(16f, 14f); horizontalLineTo(21f)
+    }
 }
-private val ExternalVector get() = lineIcon("External") {
-    moveTo(10f, 5f); horizontalLineTo(5f); verticalLineTo(19f); horizontalLineTo(19f)
-    verticalLineTo(14f)
-    moveTo(14f, 5f); horizontalLineTo(19f); verticalLineTo(10f)
-    moveTo(19f, 5f); lineTo(11f, 13f)
+private val ExternalVector by lazy { lineIcon("External") {
+        moveTo(10f, 5f); horizontalLineTo(5f); verticalLineTo(19f); horizontalLineTo(19f)
+        verticalLineTo(14f)
+        moveTo(14f, 5f); horizontalLineTo(19f); verticalLineTo(10f)
+        moveTo(19f, 5f); lineTo(11f, 13f)
+    }
 }
-private val GearVector get() = lineIcon("Settings") {
-    moveTo(4f, 7f); horizontalLineTo(13f)
-    moveTo(17f, 7f); horizontalLineTo(20f)
-    moveTo(15f, 4.8f); arcTo(2.2f, 2.2f, 0f, true, true, 15f, 9.2f)
-    arcTo(2.2f, 2.2f, 0f, true, true, 15f, 4.8f)
-    moveTo(4f, 12f); horizontalLineTo(7f)
-    moveTo(11f, 12f); horizontalLineTo(20f)
-    moveTo(9f, 9.8f); arcTo(2.2f, 2.2f, 0f, true, true, 9f, 14.2f)
-    arcTo(2.2f, 2.2f, 0f, true, true, 9f, 9.8f)
-    moveTo(4f, 17f); horizontalLineTo(13f)
-    moveTo(17f, 17f); horizontalLineTo(20f)
-    moveTo(15f, 14.8f); arcTo(2.2f, 2.2f, 0f, true, true, 15f, 19.2f)
-    arcTo(2.2f, 2.2f, 0f, true, true, 15f, 14.8f)
+private val GearVector by lazy { lineIcon("Settings") {
+        moveTo(4f, 7f); horizontalLineTo(13f)
+        moveTo(17f, 7f); horizontalLineTo(20f)
+        moveTo(15f, 4.8f); arcTo(2.2f, 2.2f, 0f, true, true, 15f, 9.2f)
+        arcTo(2.2f, 2.2f, 0f, true, true, 15f, 4.8f)
+        moveTo(4f, 12f); horizontalLineTo(7f)
+        moveTo(11f, 12f); horizontalLineTo(20f)
+        moveTo(9f, 9.8f); arcTo(2.2f, 2.2f, 0f, true, true, 9f, 14.2f)
+        arcTo(2.2f, 2.2f, 0f, true, true, 9f, 9.8f)
+        moveTo(4f, 17f); horizontalLineTo(13f)
+        moveTo(17f, 17f); horizontalLineTo(20f)
+        moveTo(15f, 14.8f); arcTo(2.2f, 2.2f, 0f, true, true, 15f, 19.2f)
+        arcTo(2.2f, 2.2f, 0f, true, true, 15f, 14.8f)
+    }
 }
-private val CopyVector get() = lineIcon("Copy") {
-    moveTo(9f, 9f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(9f); close()
-    moveTo(5f, 15f); horizontalLineTo(4f); verticalLineTo(4f); horizontalLineTo(15f); verticalLineTo(5f)
+private val CopyVector by lazy { lineIcon("Copy") {
+        moveTo(9f, 9f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(9f); close()
+        moveTo(5f, 15f); horizontalLineTo(4f); verticalLineTo(4f); horizontalLineTo(15f); verticalLineTo(5f)
+    }
 }
-private val CutVector get() = lineIcon("Cut") {
-    moveTo(6f, 6f); arcTo(2.5f, 2.5f, 0f, true, true, 11f, 6f)
-    arcTo(2.5f, 2.5f, 0f, true, true, 6f, 6f)
-    moveTo(6f, 18f); arcTo(2.5f, 2.5f, 0f, true, true, 11f, 18f)
-    arcTo(2.5f, 2.5f, 0f, true, true, 6f, 18f)
-    moveTo(10f, 8f); lineTo(20f, 19f); moveTo(10f, 16f); lineTo(20f, 5f)
+private val CutVector by lazy { lineIcon("Cut") {
+        moveTo(6f, 6f); arcTo(2.5f, 2.5f, 0f, true, true, 11f, 6f)
+        arcTo(2.5f, 2.5f, 0f, true, true, 6f, 6f)
+        moveTo(6f, 18f); arcTo(2.5f, 2.5f, 0f, true, true, 11f, 18f)
+        arcTo(2.5f, 2.5f, 0f, true, true, 6f, 18f)
+        moveTo(10f, 8f); lineTo(20f, 19f); moveTo(10f, 16f); lineTo(20f, 5f)
+    }
 }
-private val PencilVector get() = lineIcon("Pencil") {
-    moveTo(5f, 19f); lineTo(6.5f, 14.5f); lineTo(16f, 5f); lineTo(19f, 8f)
-    lineTo(9.5f, 17.5f); close()
-    moveTo(14.5f, 6.5f); lineTo(17.5f, 9.5f)
+private val PencilVector by lazy { lineIcon("Pencil") {
+        moveTo(5f, 19f); lineTo(6.5f, 14.5f); lineTo(16f, 5f); lineTo(19f, 8f)
+        lineTo(9.5f, 17.5f); close()
+        moveTo(14.5f, 6.5f); lineTo(17.5f, 9.5f)
+    }
 }
-private val InfoVector get() = lineIcon("Info") {
-    moveTo(4f, 12f); arcTo(8f, 8f, 0f, true, true, 20f, 12f)
-    arcTo(8f, 8f, 0f, true, true, 4f, 12f)
-    moveTo(12f, 11f); verticalLineTo(16f); moveTo(12f, 7.5f); horizontalLineTo(12.1f)
+private val InfoVector by lazy { lineIcon("Info") {
+        moveTo(4f, 12f); arcTo(8f, 8f, 0f, true, true, 20f, 12f)
+        arcTo(8f, 8f, 0f, true, true, 4f, 12f)
+        moveTo(12f, 11f); verticalLineTo(16f); moveTo(12f, 7.5f); horizontalLineTo(12.1f)
+    }
 }
-private val ArchiveVector get() = lineIcon("Archive") {
-    moveTo(4f, 5f); horizontalLineTo(20f); verticalLineTo(9f); horizontalLineTo(4f); close()
-    moveTo(6f, 9f); verticalLineTo(19f); horizontalLineTo(18f); verticalLineTo(9f)
-    moveTo(10f, 13f); horizontalLineTo(14f)
+private val ArchiveVector by lazy { lineIcon("Archive") {
+        moveTo(4f, 5f); horizontalLineTo(20f); verticalLineTo(9f); horizontalLineTo(4f); close()
+        moveTo(6f, 9f); verticalLineTo(19f); horizontalLineTo(18f); verticalLineTo(9f)
+        moveTo(10f, 13f); horizontalLineTo(14f)
+    }
 }
-private val EyeVector get() = lineIcon("Eye") {
-    moveTo(3f, 12f); curveTo(6f, 6f, 18f, 6f, 21f, 12f)
-    curveTo(18f, 18f, 6f, 18f, 3f, 12f)
-    moveTo(9.5f, 12f); arcTo(2.5f, 2.5f, 0f, true, true, 14.5f, 12f)
-    arcTo(2.5f, 2.5f, 0f, true, true, 9.5f, 12f)
+private val EyeVector by lazy { lineIcon("Eye") {
+        moveTo(3f, 12f); curveTo(6f, 6f, 18f, 6f, 21f, 12f)
+        curveTo(18f, 18f, 6f, 18f, 3f, 12f)
+        moveTo(9.5f, 12f); arcTo(2.5f, 2.5f, 0f, true, true, 14.5f, 12f)
+        arcTo(2.5f, 2.5f, 0f, true, true, 9.5f, 12f)
+    }
 }
-private val ExtractVector get() = lineIcon("Extract") {
-    moveTo(12f, 4f); verticalLineTo(14f)
-    moveTo(7.5f, 9.5f); lineTo(12f, 14f); lineTo(16.5f, 9.5f)
-    moveTo(4f, 17f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(4f); close()
+private val ExtractVector by lazy { lineIcon("Extract") {
+        moveTo(12f, 4f); verticalLineTo(14f)
+        moveTo(7.5f, 9.5f); lineTo(12f, 14f); lineTo(16.5f, 9.5f)
+        moveTo(4f, 17f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(4f); close()
+    }
 }
-private val ShieldVector get() = lineIcon("Shield") {
-    moveTo(12f, 3f); lineTo(19f, 5.5f); verticalLineTo(11f)
-    curveTo(19f, 16f, 16f, 19.5f, 12f, 21f)
-    curveTo(8f, 19.5f, 5f, 16f, 5f, 11f); verticalLineTo(5.5f); close()
-    moveTo(9f, 12f); lineTo(11.2f, 14.2f); lineTo(15.5f, 9.8f)
+private val ShieldVector by lazy { lineIcon("Shield") {
+        moveTo(12f, 3f); lineTo(19f, 5.5f); verticalLineTo(11f)
+        curveTo(19f, 16f, 16f, 19.5f, 12f, 21f)
+        curveTo(8f, 19.5f, 5f, 16f, 5f, 11f); verticalLineTo(5.5f); close()
+        moveTo(9f, 12f); lineTo(11.2f, 14.2f); lineTo(15.5f, 9.8f)
+    }
 }
-private val ShareVector get() = lineIcon("Share") {
-    moveTo(12f, 15f); verticalLineTo(4f)
-    moveTo(7.5f, 8f); lineTo(12f, 3.5f); lineTo(16.5f, 8f)
-    moveTo(5f, 12f); horizontalLineTo(5f); verticalLineTo(20f); horizontalLineTo(19f)
-    verticalLineTo(12f)
+private val ShareVector by lazy { lineIcon("Share") {
+        moveTo(12f, 15f); verticalLineTo(4f)
+        moveTo(7.5f, 8f); lineTo(12f, 3.5f); lineTo(16.5f, 8f)
+        moveTo(5f, 12f); horizontalLineTo(5f); verticalLineTo(20f); horizontalLineTo(19f)
+        verticalLineTo(12f)
+    }
 }
-private val SelectVector get() = lineIcon("Select") {
-    moveTo(5f, 5f); horizontalLineTo(19f); verticalLineTo(19f); horizontalLineTo(5f); close()
-    moveTo(8.5f, 12.5f); lineTo(11f, 15f); lineTo(15.5f, 9.5f)
+private val SelectVector by lazy { lineIcon("Select") {
+        moveTo(5f, 5f); horizontalLineTo(19f); verticalLineTo(19f); horizontalLineTo(5f); close()
+        moveTo(8.5f, 12.5f); lineTo(11f, 15f); lineTo(15.5f, 9.5f)
+    }
 }
-private val FolderPlusVector get() = lineIcon("FolderPlus") {
-    moveTo(3f, 6f); horizontalLineTo(9f); lineTo(11f, 8f); horizontalLineTo(21f)
-    verticalLineTo(18f); horizontalLineTo(3f); close()
-    moveTo(12f, 11f); verticalLineTo(15f); moveTo(10f, 13f); horizontalLineTo(14f)
+private val FolderPlusVector by lazy { lineIcon("FolderPlus") {
+        moveTo(3f, 6f); horizontalLineTo(9f); lineTo(11f, 8f); horizontalLineTo(21f)
+        verticalLineTo(18f); horizontalLineTo(3f); close()
+        moveTo(12f, 11f); verticalLineTo(15f); moveTo(10f, 13f); horizontalLineTo(14f)
+    }
 }
-private val FilePlusVector get() = lineIcon("FilePlus") {
-    moveTo(7f, 3f); horizontalLineTo(14f); lineTo(18f, 7f); verticalLineTo(21f)
-    horizontalLineTo(7f); close()
-    moveTo(12.5f, 11f); verticalLineTo(16f); moveTo(10f, 13.5f); horizontalLineTo(15f)
+private val FilePlusVector by lazy { lineIcon("FilePlus") {
+        moveTo(7f, 3f); horizontalLineTo(14f); lineTo(18f, 7f); verticalLineTo(21f)
+        horizontalLineTo(7f); close()
+        moveTo(12.5f, 11f); verticalLineTo(16f); moveTo(10f, 13.5f); horizontalLineTo(15f)
+    }
 }
-private val ExitVector get() = lineIcon("Exit") {
-    moveTo(14f, 5f); horizontalLineTo(6f); verticalLineTo(19f); horizontalLineTo(14f)
-    moveTo(11f, 12f); horizontalLineTo(20f)
-    moveTo(16.5f, 8f); lineTo(20.5f, 12f); lineTo(16.5f, 16f)
+private val ExitVector by lazy { lineIcon("Exit") {
+        moveTo(14f, 5f); horizontalLineTo(6f); verticalLineTo(19f); horizontalLineTo(14f)
+        moveTo(11f, 12f); horizontalLineTo(20f)
+        moveTo(16.5f, 8f); lineTo(20.5f, 12f); lineTo(16.5f, 16f)
+    }
 }
-private val GridVector get() = lineIcon("Grid") {
-    moveTo(4f, 4f); horizontalLineTo(10f); verticalLineTo(10f); horizontalLineTo(4f); close()
-    moveTo(14f, 4f); horizontalLineTo(20f); verticalLineTo(10f); horizontalLineTo(14f); close()
-    moveTo(4f, 14f); horizontalLineTo(10f); verticalLineTo(20f); horizontalLineTo(4f); close()
-    moveTo(14f, 14f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(14f); close()
+private val GridVector by lazy { lineIcon("Grid") {
+        moveTo(4f, 4f); horizontalLineTo(10f); verticalLineTo(10f); horizontalLineTo(4f); close()
+        moveTo(14f, 4f); horizontalLineTo(20f); verticalLineTo(10f); horizontalLineTo(14f); close()
+        moveTo(4f, 14f); horizontalLineTo(10f); verticalLineTo(20f); horizontalLineTo(4f); close()
+        moveTo(14f, 14f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(14f); close()
+    }
 }
-private val SortVector get() = lineIcon("Sort") {
-    moveTo(7f, 4f); verticalLineTo(17f)
-    moveTo(4f, 14f); lineTo(7f, 17.5f); lineTo(10f, 14f)
-    moveTo(14f, 7f); horizontalLineTo(20f)
-    moveTo(14f, 12f); horizontalLineTo(18f)
-    moveTo(14f, 17f); horizontalLineTo(16f)
+private val SortVector by lazy { lineIcon("Sort") {
+        moveTo(7f, 4f); verticalLineTo(17f)
+        moveTo(4f, 14f); lineTo(7f, 17.5f); lineTo(10f, 14f)
+        moveTo(14f, 7f); horizontalLineTo(20f)
+        moveTo(14f, 12f); horizontalLineTo(18f)
+        moveTo(14f, 17f); horizontalLineTo(16f)
+    }
 }
-private val RefreshVector get() = lineIcon("Refresh") {
-    moveTo(20.5f, 4.5f); verticalLineTo(9.5f); horizontalLineTo(15.5f)
-    moveTo(18.4f, 14.8f)
-    arcTo(7.7f, 7.7f, 0f, true, true, 16.7f, 7f)
-    lineTo(20.5f, 9.5f)
+private val RefreshVector by lazy { lineIcon("Refresh") {
+        moveTo(20.5f, 4.5f); verticalLineTo(9.5f); horizontalLineTo(15.5f)
+        moveTo(18.4f, 14.8f)
+        arcTo(7.7f, 7.7f, 0f, true, true, 16.7f, 7f)
+        lineTo(20.5f, 9.5f)
+    }
 }
-private val CalendarVector get() = lineIcon("Calendar") {
-    moveTo(4f, 6f); horizontalLineTo(20f); verticalLineTo(20f)
-    horizontalLineTo(4f); close()
-    moveTo(4f, 10f); horizontalLineTo(20f)
-    moveTo(8f, 3f); verticalLineTo(7f); moveTo(16f, 3f); verticalLineTo(7f)
+private val CalendarVector by lazy { lineIcon("Calendar") {
+        moveTo(4f, 6f); horizontalLineTo(20f); verticalLineTo(20f)
+        horizontalLineTo(4f); close()
+        moveTo(4f, 10f); horizontalLineTo(20f)
+        moveTo(8f, 3f); verticalLineTo(7f); moveTo(16f, 3f); verticalLineTo(7f)
+    }
 }
-private val DetailedVector get() = lineIcon("Detailed") {
-    moveTo(8f, 6f); horizontalLineTo(20f)
-    moveTo(8f, 12f); horizontalLineTo(20f)
-    moveTo(8f, 18f); horizontalLineTo(20f)
-    moveTo(4f, 6f); horizontalLineTo(4.1f)
-    moveTo(4f, 12f); horizontalLineTo(4.1f)
-    moveTo(4f, 18f); horizontalLineTo(4.1f)
+private val DetailedVector by lazy { lineIcon("Detailed") {
+        moveTo(8f, 6f); horizontalLineTo(20f)
+        moveTo(8f, 12f); horizontalLineTo(20f)
+        moveTo(8f, 18f); horizontalLineTo(20f)
+        moveTo(4f, 6f); horizontalLineTo(4.1f)
+        moveTo(4f, 12f); horizontalLineTo(4.1f)
+        moveTo(4f, 18f); horizontalLineTo(4.1f)
+    }
 }
-private val CompactVector get() = lineIcon("Compact") {
-    moveTo(4f, 6f); horizontalLineTo(20f)
-    moveTo(4f, 10f); horizontalLineTo(20f)
-    moveTo(4f, 14f); horizontalLineTo(20f)
-    moveTo(4f, 18f); horizontalLineTo(20f)
+private val CompactVector by lazy { lineIcon("Compact") {
+        moveTo(4f, 6f); horizontalLineTo(20f)
+        moveTo(4f, 10f); horizontalLineTo(20f)
+        moveTo(4f, 14f); horizontalLineTo(20f)
+        moveTo(4f, 18f); horizontalLineTo(20f)
+    }
 }
-private val BookmarkVector get() = lineIcon("Bookmark") {
-    moveTo(7f, 4f); horizontalLineTo(17f); verticalLineTo(20f)
-    lineTo(12f, 16f); lineTo(7f, 20f); close()
+private val BookmarkVector by lazy { lineIcon("Bookmark") {
+        moveTo(7f, 4f); horizontalLineTo(17f); verticalLineTo(20f)
+        lineTo(12f, 16f); lineTo(7f, 20f); close()
+    }
 }
-private val MoonVector get() = lineIcon("Moon") {
-    moveTo(20f, 13.5f)
-    arcTo(8f, 8f, 0f, true, true, 10.5f, 4f)
-    arcTo(6.5f, 6.5f, 0f, false, false, 20f, 13.5f)
-    close()
+private val MoonVector by lazy { lineIcon("Moon") {
+        moveTo(20f, 13.5f)
+        arcTo(8f, 8f, 0f, true, true, 10.5f, 4f)
+        arcTo(6.5f, 6.5f, 0f, false, false, 20f, 13.5f)
+        close()
+    }
 }
-private val StorageVector get() = lineIcon("Storage") {
-    moveTo(4f, 6f); horizontalLineTo(20f); verticalLineTo(18f); horizontalLineTo(4f); close()
-    moveTo(4f, 12f); horizontalLineTo(20f)
-    moveTo(7f, 9f); horizontalLineTo(7.1f); moveTo(7f, 15f); horizontalLineTo(7.1f)
+private val StorageVector by lazy { lineIcon("Storage") {
+        moveTo(4f, 6f); horizontalLineTo(20f); verticalLineTo(18f); horizontalLineTo(4f); close()
+        moveTo(4f, 12f); horizontalLineTo(20f)
+        moveTo(7f, 9f); horizontalLineTo(7.1f); moveTo(7f, 15f); horizontalLineTo(7.1f)
+    }
 }
-private val AndroidVector get() = lineIcon("Android") {
-    moveTo(6f, 10f); horizontalLineTo(18f); verticalLineTo(18f); horizontalLineTo(6f); close()
-    moveTo(8f, 10f); curveTo(8f, 6f, 16f, 6f, 16f, 10f)
-    moveTo(9.5f, 8f); horizontalLineTo(9.6f); moveTo(14.5f, 8f); horizontalLineTo(14.6f)
-    moveTo(4.5f, 11f); verticalLineTo(16f); moveTo(19.5f, 11f); verticalLineTo(16f)
+private val AndroidVector by lazy { lineIcon("Android") {
+        moveTo(6f, 10f); horizontalLineTo(18f); verticalLineTo(18f); horizontalLineTo(6f); close()
+        moveTo(8f, 10f); curveTo(8f, 6f, 16f, 6f, 16f, 10f)
+        moveTo(9.5f, 8f); horizontalLineTo(9.6f); moveTo(14.5f, 8f); horizontalLineTo(14.6f)
+        moveTo(4.5f, 11f); verticalLineTo(16f); moveTo(19.5f, 11f); verticalLineTo(16f)
+    }
 }
-private val PlayVector get() = lineIcon("Play") {
-    moveTo(8f, 5f); lineTo(19f, 12f); lineTo(8f, 19f); close()
+private val PlayVector by lazy { lineIcon("Play") {
+        moveTo(8f, 5f); lineTo(19f, 12f); lineTo(8f, 19f); close()
+    }
 }
 
 private val FolderVector: ImageVector
