@@ -52,6 +52,43 @@ class ArchiveTest {
     }
 
     @Test
+    fun rejectsUnsafeLinkTargetsAndNegativeSizes() {
+        assertTrue(
+            validateExtraction(
+                listOf(ArchiveEntryInfo("a", 0, false, "", "/etc"))
+            ).isFailure
+        )
+        assertTrue(
+            validateExtraction(
+                listOf(ArchiveEntryInfo("a", 0, false, "", "../outside"))
+            ).isFailure
+        )
+        assertTrue(
+            validateExtraction(
+                listOf(ArchiveEntryInfo("a", -1, false, ""))
+            ).isFailure
+        )
+        // A relative link staying inside the destination is fine.
+        assertTrue(
+            validateExtraction(
+                listOf(ArchiveEntryInfo("a", 0, false, "", "sub/target"))
+            ).isSuccess
+        )
+    }
+
+    @Test
+    fun parsesLinkTarget() {
+        val output = """
+            Path = link
+            Size = 0
+            Link = ../outside
+        """.trimIndent()
+        val entries = parseArchiveListing(output)
+        assertEquals(1, entries.size)
+        assertEquals("../outside", entries[0].link)
+    }
+
+    @Test
     fun detectsArchiveExtensions() {
         assertTrue(isArchive(File("a.7z")))
         assertTrue(isArchive(File("a.tar.gz")))
