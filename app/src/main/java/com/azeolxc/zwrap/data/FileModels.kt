@@ -26,15 +26,18 @@ fun sortEntries(
     mode: SortMode,
     descending: Boolean
 ): List<FileEntry> {
-    // Lowercase keys are computed once per entry, not per comparison.
-    val keyed = entries.map { it to it.name.lowercase(Locale.ROOT) }
+    // Sort keys are computed once per entry, not per comparison;
+    // the extension getter allocates an uppercase copy per call.
+    val keyed = entries.map {
+        Triple(it, it.name.lowercase(Locale.ROOT), it.extension)
+    }
     val comparator = when (mode) {
-        SortMode.NAME -> compareBy<Pair<FileEntry, String>> { it.second }
-        SortMode.SIZE -> compareBy<Pair<FileEntry, String>> { it.first.size }
+        SortMode.NAME -> compareBy<Triple<FileEntry, String, String>> { it.second }
+        SortMode.SIZE -> compareBy<Triple<FileEntry, String, String>> { it.first.size }
             .thenBy { it.second }
-        SortMode.DATE -> compareBy<Pair<FileEntry, String>> { it.first.modified }
+        SortMode.DATE -> compareBy<Triple<FileEntry, String, String>> { it.first.modified }
             .thenBy { it.second }
-        SortMode.TYPE -> compareBy<Pair<FileEntry, String>> { it.first.extension }
+        SortMode.TYPE -> compareBy<Triple<FileEntry, String, String>> { it.third }
             .thenBy { it.second }
     }
     // Folders always stay on top, like the reference layout, whichever
