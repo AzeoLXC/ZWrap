@@ -16,16 +16,14 @@ object FileRepository {
         return children
             .filter { showHidden || !it.name.startsWith(".") }
             .map { child ->
+                // Each File call stats again; ask once per child.
+                val directory = child.isDirectory
                 FileEntry(
                     file = child,
-                    isDirectory = child.isDirectory,
-                    size = if (child.isDirectory) 0L else child.length(),
+                    isDirectory = directory,
+                    size = if (directory) 0L else child.length(),
                     modified = child.lastModified(),
-                    childCount = if (child.isDirectory) {
-                        child.list()?.size
-                    } else {
-                        null
-                    }
+                    childCount = if (directory) child.list()?.size else null
                 )
             }
     }
@@ -76,17 +74,18 @@ object FileRepository {
             val children = dir.listFiles() ?: continue
             for (child in children) {
                 if (!showHidden && child.name.startsWith(".")) continue
+                val directory = child.isDirectory
                 if (child.name.lowercase().contains(needle)) {
                     results += FileEntry(
                         file = child,
-                        isDirectory = child.isDirectory,
-                        size = if (child.isDirectory) 0L else child.length(),
+                        isDirectory = directory,
+                        size = if (directory) 0L else child.length(),
                         modified = child.lastModified(),
-                        childCount = if (child.isDirectory) child.list()?.size else null
+                        childCount = if (directory) child.list()?.size else null
                     )
                     if (results.size >= limit) break
                 }
-                if (child.isDirectory && !isSymlink(child)) {
+                if (directory && !isSymlink(child)) {
                     stack.add(child)
                 }
             }
@@ -127,10 +126,27 @@ object FileRepository {
         target
     }
 
+    /**
+     * Deletes [file] and, for a real directory, its contents.
+     * A symlink is deleted as a link only: following it would erase
+     * the target folder, which the user never selected.
+     */
+    fun deleteTree(file: File): Boolean {
+        if (!isSymlink(file) && file.isDirectory) {
+            val children = file.listFiles() ?: return false
+            var ok = true
+            for (child in children) {
+                if (!deleteTree(child)) ok = false
+            }
+            if (!ok) return false
+        }
+        return file.delete()
+    }
+
     fun delete(entries: Collection<FileEntry>): Result<Int> = runCatching {
         var deleted = 0
         for (entry in entries) {
-            if (entry.file.deleteRecursively()) deleted++
+            if (deleteTree(entry.file)) deleted++
         }
         check(deleted == entries.size) { "Deleted $deleted of ${entries.size}" }
         deleted
@@ -150,7 +166,8 @@ object FileRepository {
             val target = File(destination, entry.name)
             check(!target.exists()) { "Already exists: ${entry.name}" }
             check(
-                !destination.absolutePath.startsWith(entry.file.absolutePath + "/")
+                destination.absolutePath != entry.file.absolutePath &&
+                    !destination.absolutePath.startsWith(entry.file.absolutePath + "/")
             ) { "Cannot move a folder into itself" }
             if (move && entry.file.renameTo(target)) {
                 done++
@@ -159,10 +176,14 @@ object FileRepository {
             try {
                 copyRecursively(entry.file, target)
             } catch (error: Throwable) {
-                target.deleteRecursively()
+                deleteTree(target)
                 throw error
             }
-            if (move) entry.file.deleteRecursively()
+            if (move) {
+                check(deleteTree(entry.file)) {
+                    "Copied but could not remove source: ${entry.name}"
+                }
+            }
             done++
         }
         done
@@ -174,12 +195,18 @@ object FileRepository {
         }
         if (source.isDirectory) {
             check(target.mkdirs() || target.isDirectory) { "Could not create ${target.name}" }
-            source.listFiles()?.forEach { child ->
+            // A null listing means unreadable, not empty. Treating it
+            // as empty would let a move delete the real contents.
+            val children = source.listFiles()
+            check(children != null) { "Could not read folder: ${source.name}" }
+            children.forEach { child ->
                 copyRecursively(child, File(target, child.name))
             }
         } else {
             source.inputStream().use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
+                target.outputStream().use { output ->
+                    input.copyTo(output, bufferSize = 128 * 1024)
+                }
             }
             target.setLastModified(source.lastModified())
         }
