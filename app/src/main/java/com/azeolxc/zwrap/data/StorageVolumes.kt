@@ -6,6 +6,9 @@ import android.os.Environment
 import android.os.storage.StorageManager
 import java.io.File
 
+// Compiled once; listStorageVolumes runs on every mount change.
+private val VOLUME_UUID = Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")
+
 data class StorageVolumeInfo(
     val label: String,
     val path: String,
@@ -78,7 +81,7 @@ fun listStorageVolumes(context: Context): List<StorageVolumeInfo> {
         val description = volume?.getDescription(context)?.takeIf { it.isNotBlank() }
         val label = when {
             description != null && description != "External" &&
-                !description.matches(Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")) ->
+                !description.matches(VOLUME_UUID) ->
                 description
             rootPath.startsWith("/mnt/media_rw/") -> "USB drive"
             else -> "SD card"
