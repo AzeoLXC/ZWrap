@@ -508,7 +508,7 @@ fun ZWrapApp(
         drawerContent = {
             ModalDrawerSheet(
                 modifier = Modifier.widthIn(max = 300.dp),
-                drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                drawerContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                 drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
             ) {
                 Column(
@@ -738,8 +738,7 @@ fun ZWrapApp(
                     Snackbar(
                         snackbarData = data,
                         shape = RoundedCornerShape(16.dp),
-                        containerColor = MaterialTheme.colorScheme
-                            .surfaceContainerHighest,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         actionColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -750,7 +749,7 @@ fun ZWrapApp(
                 Column {
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
                             titleContentColor =
                                 MaterialTheme.colorScheme.onSurface,
                             navigationIconContentColor =
@@ -999,8 +998,7 @@ fun ZWrapApp(
                                     DropdownMenu(
                                         expanded = showViewMenu,
                                         onDismissRequest = { showViewMenu = false },
-                                        containerColor = MaterialTheme.colorScheme
-                                            .surfaceContainerHigh,
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                         shape = RoundedCornerShape(20.dp),
                                         shadowElevation = 12.dp
                                     ) {
@@ -1176,8 +1174,7 @@ fun ZWrapApp(
                                         onDismissRequest = {
                                             showOverflowMenu = false
                                         },
-                                        containerColor = MaterialTheme.colorScheme
-                                            .surfaceContainerHigh,
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                         shape = RoundedCornerShape(20.dp),
                                         shadowElevation = 12.dp
                                     ) {
@@ -1788,7 +1785,7 @@ fun ZWrapApp(
     contextEntry?.let { entry ->
         ModalBottomSheet(
             onDismissRequest = { contextEntry = null },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             dragHandle = {
                 Box(
@@ -2005,7 +2002,7 @@ fun ZWrapApp(
             SpringDialog(
                 onDismissRequest = { closeDialog() },
                 closing = dialogClosing,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 shape = RoundedCornerShape(28.dp),
                 title = null,
                 text = {
@@ -2123,21 +2120,6 @@ fun ZWrapApp(
                         onClick = { closeDialog() },
                         shape = CircleShape
                     ) { Text("OK") }
-                },
-                dismissButton = {
-                    OutlinedButton(
-                        onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://github.com/AzeoLXC/ZWrap")
-                                    )
-                                )
-                            }
-                        },
-                        shape = CircleShape
-                    ) { Text("GitHub") }
                 }
             )
         }
@@ -2145,7 +2127,7 @@ fun ZWrapApp(
             SpringDialog(
                 onDismissRequest = { closeDialog() },
                 closing = dialogClosing,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 shape = RoundedCornerShape(24.dp),
                 title = { Text("Settings") },
                 text = {
@@ -2848,7 +2830,7 @@ private fun toggle(selection: Set<String>, entry: FileEntry): Set<String> {
 private fun SpringDialog(
     onDismissRequest: () -> Unit,
     closing: Boolean = false,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(28.dp),
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
