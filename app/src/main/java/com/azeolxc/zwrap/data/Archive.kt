@@ -148,21 +148,34 @@ object ArchiveEngine {
         return Result.success(parseArchiveListing(result.output))
     }
 
-    fun test(archive: File, password: String?): Result<Unit> {
+    data class TestReport(
+        val success: Boolean,
+        val files: Long?,
+        val folders: Long?,
+        val size: Long?,
+        val compressed: Long?,
+        val detail: String
+    )
+
+    fun test(archive: File, password: String?): TestReport {
         val args = mutableListOf("t")
         if (!password.isNullOrEmpty()) args += "-p$password"
         args += archive.absolutePath
         val result = SevenZip.run(args)
-        return if (result.isSuccess) {
-            Result.success(Unit)
-        } else {
-            Result.failure(
-                IllegalStateException(
-                    result.output.lineSequence().lastOrNull { it.isNotBlank() }
-                        ?: "Integrity test failed"
-                )
-            )
-        }
+        fun stat(label: String): Long? =
+            Regex("(?m)^$label:\\s*(\\d+)").find(result.output)
+                ?.groupValues?.get(1)?.toLongOrNull()
+        return TestReport(
+            success = result.isSuccess,
+            files = stat("Files"),
+            folders = stat("Folders"),
+            size = stat("Size"),
+            compressed = stat("Compressed"),
+            detail = result.output.lineSequence()
+                .filter { it.isNotBlank() }
+                .takeLast(12)
+                .joinToString("\n")
+        )
     }
 
     enum class Overwrite { SKIP, OVERWRITE, RENAME }
