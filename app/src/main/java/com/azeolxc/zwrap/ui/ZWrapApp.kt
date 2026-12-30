@@ -542,11 +542,6 @@ fun ZWrapApp(
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Text(
-                                "v" + com.azeolxc.zwrap.BuildConfig.VERSION_NAME,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
                     DrawerSectionLabel("STORAGE")
@@ -560,11 +555,7 @@ fun ZWrapApp(
                         } else {
                             0f
                         }
-                        val freePercent = if (volume.totalBytes > 0) {
-                            (volume.freeBytes * 100 / volume.totalBytes).toInt()
-                        } else {
-                            0
-                        }
+                        val usedPercent = (fraction * 100).toInt()
                         Column(
                             modifier = Modifier
                                 .padding(horizontal = 12.dp, vertical = 3.dp)
@@ -575,6 +566,17 @@ fun ZWrapApp(
                                         MaterialTheme.colorScheme.surfaceContainerHighest
                                     } else {
                                         Color.Transparent
+                                    }
+                                )
+                                .then(
+                                    if (active) {
+                                        Modifier
+                                    } else {
+                                        Modifier.border(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.outlineVariant,
+                                            RoundedCornerShape(16.dp)
+                                        )
                                     }
                                 )
                                 .clickable { navigateTo(File(volume.path)) }
@@ -620,7 +622,7 @@ fun ZWrapApp(
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     "${formatSize(used)} / ${formatSize(volume.totalBytes)}" +
-                                        " used ($freePercent% free)",
+                                        " used · $usedPercent%",
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -644,14 +646,50 @@ fun ZWrapApp(
                         Triple("Music", Environment.DIRECTORY_MUSIC, MusicVector),
                         Triple("Movies", Environment.DIRECTORY_MOVIES, MovieVector)
                     )
-                    shortcuts.forEach { (label, type, icon) ->
-                        val dir = File(Environment.getExternalStorageDirectory(), type)
-                        DrawerRow(
-                            icon = icon,
-                            label = label,
-                            selected = safTree == null &&
-                                currentDir.absolutePath == dir.absolutePath
-                        ) { navigateTo(dir) }
+                    shortcuts.chunked(3).forEach { rowItems ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            rowItems.forEach { (label, type, icon) ->
+                                val dir = File(
+                                    Environment.getExternalStorageDirectory(), type
+                                )
+                                val selected = safTree == null &&
+                                    currentDir.absolutePath == dir.absolutePath
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(
+                                            if (selected) {
+                                                MaterialTheme.colorScheme
+                                                    .surfaceContainerHighest
+                                            } else {
+                                                Color.Transparent
+                                            }
+                                        )
+                                        .clickable { navigateTo(dir) }
+                                        .padding(vertical = 12.dp)
+                                ) {
+                                    Icon(
+                                        icon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        label,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                        }
                     }
                     if (bookmarks.isNotEmpty()) {
                         DrawerSectionLabel("BOOKMARKS")
@@ -667,7 +705,7 @@ fun ZWrapApp(
                     Spacer(Modifier.height(10.dp))
                     DrawerRow(
                         icon = ExternalVector,
-                        label = "Open folder with SAF",
+                        label = "Open folder…",
                         selected = safTree != null
                     ) {
                         scope.launch { drawerState.close() }
@@ -826,7 +864,7 @@ fun ZWrapApp(
                                     ) {
                                         if (searchQuery.isNullOrEmpty()) {
                                             Text(
-                                                "Search in this folder...",
+                                                "Search in this folder…",
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 fontSize = 15.sp,
                                                 maxLines = 1,
@@ -863,7 +901,7 @@ fun ZWrapApp(
                             } else if (selection.isNotEmpty()) {
                                 Text("${selection.size} selected")
                             } else if (safTree != null) {
-                                Text(safStack.lastOrNull()?.second ?: "SAF folder")
+                                Text(safStack.lastOrNull()?.second ?: "Folder")
                             } else {
                                 val segments = currentDir.absolutePath
                                     .split('/')
@@ -1516,7 +1554,7 @@ fun ZWrapApp(
                                 dialog = "new-file"
                             }
                             Spacer(Modifier.height(10.dp))
-                            FabPill(ArchiveVector, "Create Archive") {
+                            FabPill(ArchiveVector, "Create archive") {
                                 fabExpanded = false
                                 dialogText = "archive"
                                 createPassword = ""
@@ -1987,7 +2025,7 @@ fun ZWrapApp(
                         dialog = "info"
                     }
                     if (entry.isDirectory) {
-                        item(Icons.Filled.Star, "Add to Favorites") {
+                        item(Icons.Filled.Star, "Add to favorites") {
                             if (entry.file.absolutePath !in bookmarks) {
                                 bookmarks = bookmarks + entry.file.absolutePath
                                 prefs.bookmarks = bookmarks
@@ -2113,7 +2151,7 @@ fun ZWrapApp(
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("GitHub Repository", fontSize = 13.sp)
+                            Text("GitHub", fontSize = 13.sp)
                         }
                     }
                 },
@@ -2319,7 +2357,7 @@ fun ZWrapApp(
                             OutlinedTextField(
                                 value = extractPassword,
                                 onValueChange = { extractPassword = it },
-                                label = { Text("Password (if any)") },
+                                label = { Text("Password, if set") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth()
