@@ -110,6 +110,72 @@ class FileModelsTest {
     }
 
     @Test
+    fun renameToSameNameIsNoOp() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val file = File(root, "a.txt").apply { writeText("x") }
+            val entry = FileEntry(file, false, 1, 0, null)
+            val result = FileRepository.rename(entry, "a.txt")
+            assertTrue(result.isSuccess)
+            assertTrue(file.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun transferValidatesBatchBeforeMoving() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val source = File(root, "src").apply { mkdirs() }
+            val dest = File(root, "dst").apply { mkdirs() }
+            val first = File(source, "first.txt").apply { writeText("1") }
+            val second = File(source, "second.txt").apply { writeText("2") }
+            // Second item conflicts; the first must not move either.
+            File(dest, "second.txt").writeText("old")
+            val entries = listOf(first, second).map {
+                FileEntry(it, false, 1, 0, null)
+            }
+            val result = FileRepository.transfer(entries, dest, move = true)
+            assertTrue(result.isFailure)
+            assertTrue(first.exists())
+            assertFalse(File(dest, "first.txt").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun childCountRespectsHiddenSetting() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val folder = File(root, "folder").apply { mkdirs() }
+            File(folder, "visible.txt").writeText("x")
+            File(folder, ".hidden").writeText("x")
+            val shown = FileRepository.list(root, showHidden = false)
+                .single { it.name == "folder" }
+            assertEquals(1, shown.childCount)
+            val all = FileRepository.list(root, showHidden = true)
+                .single { it.name == "folder" }
+            assertEquals(2, all.childCount)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rootStatLinesRejectDotEntries() {
+        assertEquals(
+            null,
+            FileRepository.parseRootStatLine("directory|4096|1735689600|/system/..")
+        )
+        assertEquals(
+            null,
+            FileRepository.parseRootStatLine("directory|4096|1735689600|/system/.")
+        )
+    }
+
+    @Test
     fun deleteTreeRemovesNestedContents() {
         val root = Files.createTempDirectory("zwrap-test").toFile()
         try {
