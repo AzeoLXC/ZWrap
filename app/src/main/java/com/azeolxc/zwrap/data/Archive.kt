@@ -163,8 +163,8 @@ object ArchiveEngine {
         args += archive.absolutePath
         val result = SevenZip.run(args)
         fun stat(label: String): Long? =
-            Regex("(?m)^$label:\\s*(\\d+)").find(result.output)
-                ?.groupValues?.get(1)?.toLongOrNull()
+            Regex("(?m)^$label:\\s*(\\d+)").findAll(result.output)
+                .lastOrNull()?.groupValues?.get(1)?.toLongOrNull()
         return TestReport(
             success = result.isSuccess,
             files = stat("Files"),
