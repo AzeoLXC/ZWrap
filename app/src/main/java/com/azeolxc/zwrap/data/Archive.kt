@@ -173,7 +173,7 @@ object ArchiveEngine {
             compressed = stat("Compressed"),
             detail = result.output.lineSequence()
                 .filter { it.isNotBlank() }
-                .takeLast(12)
+                .toList().takeLast(12)
                 .joinToString("\n")
         )
     }
