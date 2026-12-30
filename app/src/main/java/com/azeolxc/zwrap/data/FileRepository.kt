@@ -11,6 +11,15 @@ object FileRepository {
         OsConstants.S_ISLNK(Os.lstat(file.absolutePath).st_mode)
     }.getOrDefault(false)
 
+    /**
+     * File.exists() follows links, so a broken symlink looks absent
+     * and rename/copy/create would silently write through it.
+     */
+    fun existsOrSymlink(file: File): Boolean = file.exists() || isSymlink(file)
+
+    private fun visibleChildCount(directory: File, showHidden: Boolean): Int? =
+        directory.list()?.count { showHidden || !it.startsWith(".") }
+
     fun list(directory: File, showHidden: Boolean): List<FileEntry> {
         val children = directory.listFiles() ?: return emptyList()
         return children
@@ -23,7 +32,11 @@ object FileRepository {
                     isDirectory = directory,
                     size = if (directory) 0L else child.length(),
                     modified = child.lastModified(),
-                    childCount = if (directory) child.list()?.size else null
+                    childCount = if (directory) {
+                        visibleChildCount(child, showHidden)
+                    } else {
+                        null
+                    }
                 )
             }
     }
@@ -53,6 +66,10 @@ object FileRepository {
         if (parts.size < 4) return null
         val (type, size, modified, path) = parts
         if (path.isBlank()) return null
+        // The hidden-files glob can surface "." and ".." on some
+        // shells; never offer them as deletable entries.
+        val name = path.trimEnd('/').substringAfterLast('/')
+        if (name == "." || name == "..") return null
         val isDirectory = type.contains("directory")
         return FileEntry(
             file = File(path),
@@ -81,7 +98,11 @@ object FileRepository {
                         isDirectory = directory,
                         size = if (directory) 0L else child.length(),
                         modified = child.lastModified(),
-                        childCount = if (directory) child.list()?.size else null
+                        childCount = if (directory) {
+                            visibleChildCount(child, showHidden)
+                        } else {
+                            null
+                        }
                     )
                     if (results.size >= limit) break
                 }
@@ -105,7 +126,7 @@ object FileRepository {
     fun createFolder(parent: File, name: String): Result<File> = runCatching {
         val name = checkedName(name)
         val target = File(parent, name)
-        check(!target.exists()) { "Already exists: $name" }
+        check(!existsOrSymlink(target)) { "Already exists: $name" }
         check(target.mkdirs()) { "Could not create folder" }
         target
     }
@@ -113,15 +134,29 @@ object FileRepository {
     fun createFile(parent: File, name: String): Result<File> = runCatching {
         val name = checkedName(name)
         val target = File(parent, name)
-        check(!target.exists()) { "Already exists: $name" }
+        check(!existsOrSymlink(target)) { "Already exists: $name" }
         check(target.createNewFile()) { "Could not create file" }
         target
     }
 
     fun rename(entry: FileEntry, newName: String): Result<File> = runCatching {
         val newName = checkedName(newName)
+        // Renaming to the same name is a no-op, not a conflict with
+        // the file itself.
+        if (newName == entry.name) return@runCatching entry.file
         val target = File(entry.file.parentFile, newName)
-        check(!target.exists()) { "Already exists: $newName" }
+        if (existsOrSymlink(target)) {
+            // A case-only rename on a case-insensitive filesystem
+            // (FAT/exFAT SD cards) resolves to the same file; allow
+            // it only when the target really is the source, never
+            // when a distinct file or link holds the name.
+            val sameFile = newName.equals(entry.name, ignoreCase = true) &&
+                !isSymlink(target) &&
+                runCatching {
+                    target.canonicalFile == entry.file.canonicalFile
+                }.getOrDefault(false)
+            check(sameFile) { "Already exists: $newName" }
+        }
         check(entry.file.renameTo(target)) { "Rename failed" }
         target
     }
@@ -161,14 +196,24 @@ object FileRepository {
         destination: File,
         move: Boolean
     ): Result<Int> = runCatching {
-        var done = 0
+        // Validate the whole batch before mutating anything, so a
+        // conflict on a later item cannot leave earlier items
+        // already moved with the operation reported as failed.
+        val targets = mutableSetOf<String>()
         for (entry in entries) {
             val target = File(destination, entry.name)
-            check(!target.exists()) { "Already exists: ${entry.name}" }
+            check(targets.add(target.absolutePath)) {
+                "Duplicate name: ${entry.name}"
+            }
+            check(!existsOrSymlink(target)) { "Already exists: ${entry.name}" }
             check(
                 destination.absolutePath != entry.file.absolutePath &&
                     !destination.absolutePath.startsWith(entry.file.absolutePath + "/")
             ) { "Cannot move a folder into itself" }
+        }
+        var done = 0
+        for (entry in entries) {
+            val target = File(destination, entry.name)
             if (move && entry.file.renameTo(target)) {
                 done++
                 continue
@@ -220,11 +265,10 @@ object FileRepository {
         while (stack.isNotEmpty()) {
             val current = stack.removeLast()
             current.listFiles()?.forEach { child ->
-                if (child.isDirectory &&
-                    !isSymlink(child)
-                ) {
+                val directory = child.isDirectory
+                if (directory && !isSymlink(child)) {
                     stack.add(child)
-                } else if (!child.isDirectory) {
+                } else if (!directory) {
                     total += child.length()
                 }
             }
