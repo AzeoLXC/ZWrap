@@ -2413,7 +2413,7 @@ fun ZWrapApp(
                                 }
                             }) {
                                 Text(
-                                    "Extract to ${entry.name.substringBeforeLast('.')}/",
+                                    "Extract to folder",
                                     maxLines = 1
                                 )
                             }
@@ -2479,6 +2479,7 @@ fun ZWrapApp(
                                 )
                             }
                         }
+                        if (createFormat == "7z" || createFormat == "zip") {
                         OutlinedTextField(
                             value = createPassword,
                             onValueChange = { createPassword = it },
@@ -2487,6 +2488,7 @@ fun ZWrapApp(
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
+                        }
                         if (createFormat == "7z") {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -2502,6 +2504,7 @@ fun ZWrapApp(
                                 )
                             }
                         }
+                        if (createFormat != "zstd") {
                         OutlinedTextField(
                             value = createSplit,
                             onValueChange = {
@@ -2512,6 +2515,7 @@ fun ZWrapApp(
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
