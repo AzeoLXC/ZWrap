@@ -20,18 +20,18 @@ private val LightColors = lightColorScheme(
     secondary = Color(0xFFF3B85C),
     background = Color(0xFFF5F5F8),
     surface = Color(0xFFF5F5F8),
-    surfaceContainer = Color(0xFFECEAF6),
-    surfaceContainerLow = Color(0xFFF0EFF7),
-    surfaceContainerHigh = Color(0xFFE6E3F4),
-    surfaceContainerHighest = Color(0xFFDDD8F0),
+    surfaceContainer = Color(0xFFEEEFF4),
+    surfaceContainerLow = Color(0xFFF1F2F6),
+    surfaceContainerHigh = Color(0xFFE8EAF1),
+    surfaceContainerHighest = Color(0xFFDEE1EB),
     onSurface = Color(0xFF171A24),
     onSurfaceVariant = Color(0xFF5A6070),
     outline = Color(0xFF8A90A8),
-    outlineVariant = Color(0xFFC9C4E4)
+    outlineVariant = Color(0xFFD4D7E2)
 )
 
-// 2026 redesign palette: deep navy surfaces, indigo actions,
-// orange folders.
+// Surfaces step gently from the main background so popups,
+// menus, sheets, and the drawer share one navy family.
 private val DarkColors = darkColorScheme(
     primary = Color(0xFF8C85F2),
     onPrimary = Color.White,
@@ -40,14 +40,14 @@ private val DarkColors = darkColorScheme(
     secondary = Color(0xFFF3B85C),
     background = Color(0xFF0B0F17),
     surface = Color(0xFF0B0F17),
-    surfaceContainer = Color(0xFF1A2032),
-    surfaceContainerLow = Color(0xFF141927),
-    surfaceContainerHigh = Color(0xFF20273C),
-    surfaceContainerHighest = Color(0xFF2A3250),
+    surfaceContainer = Color(0xFF121826),
+    surfaceContainerLow = Color(0xFF0F141F),
+    surfaceContainerHigh = Color(0xFF161D2E),
+    surfaceContainerHighest = Color(0xFF1C2438),
     onSurface = Color(0xFFF2F2F2),
     onSurfaceVariant = Color(0xFF9AA3B8),
     outline = Color(0xFF5A6480),
-    outlineVariant = Color(0xFF2E3752)
+    outlineVariant = Color(0xFF232C42)
 )
 
 @Composable
