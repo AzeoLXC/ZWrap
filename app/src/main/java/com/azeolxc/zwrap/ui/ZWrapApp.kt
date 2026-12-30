@@ -220,6 +220,10 @@ fun ZWrapApp(
     var archiveEntries by remember { mutableStateOf<List<ArchiveEntryInfo>>(emptyList()) }
     var archivePassword by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf<String?>(null) }
+    var testReport by remember {
+        mutableStateOf<ArchiveEngine.TestReport?>(null)
+    }
+    var testArchiveName by remember { mutableStateOf("") }
     var createFormat by remember { mutableStateOf("7z") }
     var createLevel by remember { mutableStateOf(5) }
     var createPassword by remember { mutableStateOf("") }
@@ -1627,16 +1631,9 @@ fun ZWrapApp(
                                             )
                                         }
                                         busy = null
-                                        launch {
-                                            snackbar.showSnackbar(
-                                                if (result.isSuccess) {
-                                                    "Integrity OK"
-                                                } else {
-                                                    result.exceptionOrNull()?.message
-                                                        ?: "Integrity test failed"
-                                                }
-                                            )
-                                        }
+                                        testReport = result
+                                        testArchiveName = archiveFile!!.name
+                                        dialog = "test-result"
                                     }
                                 }) { Text("Test") }
                                 TextButton(onClick = { archiveFile = null }) {
@@ -1891,7 +1888,7 @@ fun ZWrapApp(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(20.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .padding(vertical = 4.dp)
                     ) { content() }
@@ -1962,16 +1959,9 @@ fun ZWrapApp(
                                         ArchiveEngine.test(entry.file, null)
                                     }
                                     busy = null
-                                    launch {
-                                        snackbar.showSnackbar(
-                                            if (result.isSuccess) {
-                                                "Integrity OK"
-                                            } else {
-                                                result.exceptionOrNull()?.message
-                                                    ?: "Integrity test failed"
-                                            }
-                                        )
-                                    }
+                                    testReport = result
+                                    testArchiveName = entry.name
+                                    dialog = "test-result"
                                 }
                             }
                         }
@@ -2171,7 +2161,15 @@ fun ZWrapApp(
                 shape = RoundedCornerShape(24.dp),
                 title = { Text("Settings") },
                 text = {
-                    Column {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
                         SettingToggleRow(
                             MoonVector, "Dark theme",
                             "Use the dark color scheme", darkTheme
@@ -2250,7 +2248,13 @@ fun ZWrapApp(
                 title = { Text("Delete ${selectedEntries.size} item(s)?") },
                 text = { Text("This cannot be undone.") },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        ),
+                        onClick = {
                         val targets = selectedEntries
                         closeDialog()
                         selection = emptySet()
@@ -2280,7 +2284,16 @@ fun ZWrapApp(
                 closing = dialogClosing,
                     title = { Text(entry.name) },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                )
+                                .padding(16.dp)
+                        ) {
                             Text(entry.file.absolutePath)
                             Text(
                                 "Size: " + formatSize(
@@ -2323,7 +2336,7 @@ fun ZWrapApp(
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(shape = CircleShape, onClick = {
                         val entry = dialogEntry
                         val password = dialogText
                         closeDialog()
@@ -2334,6 +2347,87 @@ fun ZWrapApp(
                     TextButton(onClick = { closeDialog() }) { Text("Cancel") }
                 }
             )
+        }
+        "test-result" -> {
+            val report = testReport
+            if (report != null) {
+                SpringDialog(
+                    onDismissRequest = { closeDialog() },
+                    closing = dialogClosing,
+                    title = {
+                        Column {
+                            Text("Integrity test")
+                            Text(
+                                testArchiveName,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    },
+                    text = {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.verticalScroll(rememberScrollState())
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    )
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    if (report.success) "Passed" else "Failed",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (report.success) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    }
+                                )
+                                report.files?.let { Text("Files: $it") }
+                                report.folders?.let { Text("Folders: $it") }
+                                report.size?.let {
+                                    Text("Extracted size: ${formatSize(it)}")
+                                }
+                                report.compressed?.let {
+                                    Text("Archive size: ${formatSize(it)}")
+                                }
+                            }
+                            if (!report.success && report.detail.isNotBlank()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(
+                                            MaterialTheme.colorScheme
+                                                .surfaceContainerHigh
+                                        )
+                                        .padding(16.dp)
+                                ) {
+                                    Text(
+                                        report.detail,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme
+                                            .onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = { closeDialog() },
+                            shape = CircleShape
+                        ) { Text("Done") }
+                    }
+                )
+            }
         }
         "extract" -> {
             val entry = dialogEntry
@@ -2353,7 +2447,16 @@ fun ZWrapApp(
                         }
                     },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                )
+                                .padding(16.dp)
+                        ) {
                             OutlinedTextField(
                                 value = extractPassword,
                                 onValueChange = { extractPassword = it },
@@ -2469,7 +2572,16 @@ fun ZWrapApp(
                 closing = dialogClosing,
                 title = { Text("New archive") },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            )
+                            .padding(16.dp)
+                    ) {
                         OutlinedTextField(
                             value = dialogText,
                             onValueChange = { dialogText = it },
@@ -3418,9 +3530,11 @@ private fun NameDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = value.isNotBlank()) {
-                Text("OK")
-            }
+            Button(
+                onClick = onConfirm,
+                enabled = value.isNotBlank(),
+                shape = CircleShape
+            ) { Text("OK") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
