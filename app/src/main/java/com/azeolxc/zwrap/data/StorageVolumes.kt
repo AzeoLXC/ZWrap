@@ -77,7 +77,8 @@ fun listStorageVolumes(context: Context): List<StorageVolumeInfo> {
         val volume = runCatching { storageManager.getStorageVolume(root) }.getOrNull()
         val description = volume?.getDescription(context)?.takeIf { it.isNotBlank() }
         val label = when {
-            description != null && !description.matches(Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")) ->
+            description != null && description != "External" &&
+                !description.matches(Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")) ->
                 description
             rootPath.startsWith("/mnt/media_rw/") -> "USB drive"
             else -> "SD card"
