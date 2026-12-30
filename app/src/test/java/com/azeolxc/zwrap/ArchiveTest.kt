@@ -1,5 +1,6 @@
 package com.azeolxc.zwrap
 
+import com.azeolxc.zwrap.data.ArchiveEngine
 import com.azeolxc.zwrap.data.ArchiveEntryInfo
 import com.azeolxc.zwrap.data.isArchive
 import com.azeolxc.zwrap.data.parseArchiveListing
@@ -86,6 +87,31 @@ class ArchiveTest {
         val entries = parseArchiveListing(output)
         assertEquals(1, entries.size)
         assertEquals("../outside", entries[0].link)
+    }
+
+    @Test
+    fun splitCreateRejectsAnyExistingVolume() {
+        val root = java.nio.file.Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val source = File(root, "a.txt").apply { writeText("x") }
+            // A leftover .002 without .001 must still block creation
+            // and must survive the rejected attempt untouched.
+            val leftover = File(root, "out.7z.002").apply { writeText("old") }
+            val result = ArchiveEngine.create(
+                sources = listOf(source),
+                output = File(root, "out.7z"),
+                format = "7z",
+                level = 5,
+                password = null,
+                encryptHeaders = false,
+                splitMegabytes = 10,
+                deleteSources = false
+            )
+            assertTrue(result.isFailure)
+            assertEquals("old", leftover.readText())
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     @Test
