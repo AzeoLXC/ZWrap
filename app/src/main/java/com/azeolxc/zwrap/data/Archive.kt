@@ -165,12 +165,22 @@ object ArchiveEngine {
         fun stat(label: String): Long? =
             Regex("(?m)^$label:\\s*(\\d+)").findAll(result.output)
                 .lastOrNull()?.groupValues?.get(1)?.toLongOrNull()
+        // Some formats print no summary block on test; fall back to
+        // the listing so the report always carries real numbers.
+        val listing = if (stat("Files") == null) {
+            list(archive, password).getOrNull()
+        } else {
+            null
+        }
         return TestReport(
             success = result.isSuccess,
-            files = stat("Files"),
-            folders = stat("Folders"),
-            size = stat("Size"),
-            compressed = stat("Compressed"),
+            files = stat("Files")
+                ?: listing?.count { !it.isDirectory }?.toLong(),
+            folders = stat("Folders")
+                ?: listing?.count { it.isDirectory }?.toLong(),
+            size = stat("Size")
+                ?: listing?.filter { !it.isDirectory }?.sumOf { it.size },
+            compressed = stat("Compressed") ?: archive.length(),
             detail = result.output.lineSequence()
                 .filter { it.isNotBlank() }
                 .toList().takeLast(12)
