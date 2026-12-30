@@ -211,7 +211,10 @@ object ArchiveEngine {
         args += "-o${destination.absolutePath}"
         args += archive.absolutePath
         val result = SevenZip.run(args)
-        return if (result.isSuccess) {
+        // Exit 1 is a non-fatal 7-Zip warning (for example one
+        // unreadable entry); the rest was still extracted, so
+        // reporting total failure would misstate what happened.
+        return if (result.isSuccess || result.exitCode == 1) {
             Result.success(Unit)
         } else {
             Result.failure(
@@ -235,17 +238,17 @@ object ArchiveEngine {
         splitMegabytes: Int?,
         deleteSources: Boolean
     ): Result<File> {
-        if (output.exists()) {
+        if (FileRepository.existsOrSymlink(output)) {
             return Result.failure(
                 IllegalStateException("${output.name} already exists")
             )
         }
-        if (splitMegabytes != null && splitMegabytes > 0 &&
-            File(output.absolutePath + ".001").exists()
-        ) {
-            return Result.failure(
-                IllegalStateException("${output.name}.001 already exists")
-            )
+        if (splitMegabytes != null && splitMegabytes > 0) {
+            existingSplitVolume(output)?.let { volume ->
+                return Result.failure(
+                    IllegalStateException("${volume.name} already exists")
+                )
+            }
         }
         val outputPath = output.absolutePath
         if (sources.any {
@@ -272,19 +275,24 @@ object ArchiveEngine {
             sources, output, format, level, password,
             encryptHeaders, splitMegabytes, deleteSources
         )
-        return if (result.isSuccess) {
-            Result.success(output)
-        } else {
-            // The output did not exist before this call, so anything
-            // left behind is a partial archive that would block retry.
-            removePartialOutput(output)
-            Result.failure(
-                IllegalStateException(
-                    result.output.lineSequence().lastOrNull { it.isNotBlank() }
-                        ?: "Archive creation failed"
-                )
-            )
+        // Exit 1 is a non-fatal warning: the archive was written.
+        // With deleteSources, 7-Zip already removed the archived
+        // sources, so treating the warning as failure and deleting
+        // the archive would lose both copies.
+        if (result.isSuccess ||
+            (result.exitCode == 1 && outputWasWritten(output))
+        ) {
+            return Result.success(output)
         }
+        // The output did not exist before this call, so anything
+        // left behind is a partial archive that would block retry.
+        removePartialOutput(output)
+        return Result.failure(
+            IllegalStateException(
+                result.output.lineSequence().lastOrNull { it.isNotBlank() }
+                    ?: "Archive creation failed"
+            )
+        )
     }
 
     /**
@@ -315,28 +323,31 @@ object ArchiveEngine {
         val parent = output.parentFile ?: File(".")
         val base = output.name.substringBeforeLast('.')
         val tarFile = File(parent, "$base.tar")
-        if (tarFile.exists()) {
+        if (FileRepository.existsOrSymlink(tarFile)) {
             return Result.failure(
                 IllegalStateException("${tarFile.name} already exists")
             )
         }
         val finalCheck = File(parent, "$base.tar.${output.extension}")
-        if (finalCheck.exists()) {
+        if (FileRepository.existsOrSymlink(finalCheck)) {
             return Result.failure(
                 IllegalStateException("${finalCheck.name} already exists")
             )
         }
-        if (splitMegabytes != null && splitMegabytes > 0 &&
-            File(finalCheck.absolutePath + ".001").exists()
-        ) {
-            return Result.failure(
-                IllegalStateException("${finalCheck.name}.001 already exists")
-            )
+        if (splitMegabytes != null && splitMegabytes > 0) {
+            existingSplitVolume(finalCheck)?.let { volume ->
+                return Result.failure(
+                    IllegalStateException("${volume.name} already exists")
+                )
+            }
         }
         val tarResult = runCreate(
             sources, tarFile, "tar", 0, null, false, null, false
         )
-        if (!tarResult.isSuccess) {
+        // A warning may mean a source was skipped, so sources are
+        // only deleted after a fully clean run (see below).
+        var warned = tarResult.exitCode == 1
+        if (!tarResult.isSuccess && !(warned && tarFile.exists())) {
             tarFile.delete()
             return Result.failure(
                 IllegalStateException(
@@ -356,7 +367,11 @@ object ArchiveEngine {
                 false, splitMegabytes, true
             )
         }
-        if (!result.isSuccess) {
+        if (format != "zstd" && result.exitCode == 1) warned = true
+        val written = result.isSuccess ||
+            (format != "zstd" && result.exitCode == 1 &&
+                outputWasWritten(finalOutput))
+        if (!written) {
             tarFile.delete()
             removePartialOutput(finalOutput)
             return Result.failure(
@@ -366,11 +381,30 @@ object ArchiveEngine {
                 )
             )
         }
-        if (deleteSources) {
+        if (deleteSources && !warned) {
             sources.forEach { FileRepository.deleteTree(it) }
         }
         return Result.success(finalOutput)
     }
+
+    /**
+     * Any pre-existing split volume (name.001, name.002, ...) blocks
+     * creation: a new set would overwrite the old volumes, and the
+     * failure cleanup would delete volumes this run never made.
+     */
+    private fun existingSplitVolume(output: File): File? {
+        val parent = output.parentFile ?: return null
+        val prefix = output.name + "."
+        return parent.listFiles()?.firstOrNull { file ->
+            file.name.startsWith(prefix) &&
+                file.name.removePrefix(prefix).let { suffix ->
+                    suffix.isNotEmpty() && suffix.all { it.isDigit() }
+                }
+        }
+    }
+
+    private fun outputWasWritten(output: File): Boolean =
+        output.exists() || File(output.absolutePath + ".001").exists()
 
     private fun removePartialOutput(output: File) {
         output.delete()
