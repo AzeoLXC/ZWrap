@@ -2497,12 +2497,12 @@ fun ZWrapApp(
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ArchiveEngine.Overwrite.entries.forEach { mode ->
                                     FilterChip(
                                         selected = extractOverwrite == mode,
                                         onClick = { extractOverwrite = mode },
-                                        label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                                        label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }, maxLines = 1) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
