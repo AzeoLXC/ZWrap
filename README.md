@@ -1,4 +1,4 @@
-# ZWrap
+![ZWrap](assets/banner.jpg)
 
 A fast, no-nonsense archive manager and file browser for Android. Create,
 open, and extract archives right on your phone, fully offline.
