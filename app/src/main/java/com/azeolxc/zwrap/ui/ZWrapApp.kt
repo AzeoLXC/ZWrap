@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -132,6 +133,8 @@ import com.azeolxc.zwrap.data.ArchiveEngine
 import com.azeolxc.zwrap.data.ArchiveEntryInfo
 import com.azeolxc.zwrap.data.FileEntry
 import com.azeolxc.zwrap.data.isArchive
+import com.azeolxc.zwrap.data.detailedInfo
+import com.azeolxc.zwrap.data.InfoRow
 import com.azeolxc.zwrap.data.FileRepository
 import com.azeolxc.zwrap.data.Prefs
 import com.azeolxc.zwrap.data.SortMode
@@ -811,7 +814,16 @@ fun ZWrapApp(
                                         contentDescription = "Open sidebar"
                                     )
                                 }
-                            IconButton(onClick = {
+                            IconButton(
+                                enabled = archiveFile != null ||
+                                    selection.isNotEmpty() ||
+                                    searchQuery != null ||
+                                    safStack.isNotEmpty() ||
+                                    safTree != null ||
+                                    volumes.none {
+                                        it.path == currentDir.absolutePath
+                                    },
+                                onClick = {
                                 val parent = currentDir.parentFile
                                 when {
                                     archiveFile != null -> archiveFile = null
@@ -827,7 +839,7 @@ fun ZWrapApp(
                                         volumes.none {
                                             it.path == currentDir.absolutePath
                                         } -> currentDir = parent
-                                    else -> scope.launch { drawerState.open() }
+                                    else -> Unit
                                 }
                             }) {
                                 Icon(
@@ -2269,23 +2281,21 @@ fun ZWrapApp(
         "info" -> {
             val entry = dialogEntry
             if (entry != null) {
-                var folderSize by remember(entry.file.absolutePath) {
-                    mutableStateOf<Long?>(null)
+                var rows by remember(entry.file.absolutePath) {
+                    mutableStateOf<List<InfoRow>?>(null)
                 }
                 LaunchedEffect(entry.file.absolutePath) {
-                    if (entry.isDirectory) {
-                        folderSize = withContext(Dispatchers.IO) {
-                            FileRepository.folderSize(entry.file)
-                        }
+                    rows = withContext(Dispatchers.IO) {
+                        detailedInfo(context, entry)
                     }
                 }
                 SpringDialog(
                     onDismissRequest = { closeDialog() },
-                closing = dialogClosing,
+                    closing = dialogClosing,
                     title = { Text(entry.name) },
                     text = {
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(20.dp))
@@ -2293,29 +2303,45 @@ fun ZWrapApp(
                                     MaterialTheme.colorScheme.surfaceContainerHigh
                                 )
                                 .padding(16.dp)
+                                .verticalScroll(rememberScrollState())
                         ) {
-                            Text(entry.file.absolutePath)
-                            Text(
-                                "Size: " + formatSize(
-                                    if (entry.isDirectory) {
-                                        folderSize ?: -1L
-                                    } else {
-                                        entry.size
-                                    }
+                            val current = rows
+                            if (current == null) {
+                                Text(
+                                    "Reading details…",
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant
                                 )
-                            )
-                            Text("Modified: ${formatDate(entry.modified)}")
-                            Text(
-                                "Type: " + if (entry.isDirectory) {
-                                    "Folder"
-                                } else {
-                                    entry.extension.ifBlank { "File" }
+                            } else {
+                                current.forEach { row ->
+                                    Row {
+                                        Text(
+                                            row.label + ": ",
+                                            color = MaterialTheme.colorScheme
+                                                .onSurfaceVariant
+                                        )
+                                        Text(row.value)
+                                    }
                                 }
-                            )
+                                Text(
+                                    "Modified: ${formatDate(entry.modified)}",
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant
+                                )
+                                Text(
+                                    entry.file.absolutePath,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant
+                                )
+                            }
                         }
                     },
                     confirmButton = {
-                        TextButton(onClick = { closeDialog() }) { Text("Close") }
+                        Button(
+                            onClick = { closeDialog() },
+                            shape = CircleShape
+                        ) { Text("Done") }
                     }
                 )
             }
