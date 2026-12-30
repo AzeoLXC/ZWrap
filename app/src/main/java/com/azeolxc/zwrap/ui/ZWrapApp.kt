@@ -74,7 +74,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -2301,7 +2303,17 @@ fun ZWrapApp(
                 SpringDialog(
                     onDismissRequest = { closeDialog() },
                 closing = dialogClosing,
-                    title = { Text("Extract ${entry.name}") },
+                    title = {
+                        Column {
+                            Text("Extract archive")
+                            Text(
+                                entry.name,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
@@ -2312,13 +2324,21 @@ fun ZWrapApp(
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Text("Existing files:")
+                            Text(
+                                "Existing files",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 ArchiveEngine.Overwrite.entries.forEach { mode ->
                                     FilterChip(
                                         selected = extractOverwrite == mode,
                                         onClick = { extractOverwrite = mode },
-                                        label = { Text(mode.name.lowercase()) },
+                                        label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                        ),
                                         shape = CircleShape
                                     )
                                 }
@@ -2326,8 +2346,14 @@ fun ZWrapApp(
                         }
                     },
                     confirmButton = {
-                        Column {
-                            TextButton(onClick = {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Button(
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
                                 closeDialog()
                                 selection = emptySet()
                                 busy = "Extracting"
@@ -2353,7 +2379,10 @@ fun ZWrapApp(
                                     }
                                 }
                             }) { Text("Extract here") }
-                            TextButton(onClick = {
+                            OutlinedButton(
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
                                 closeDialog()
                                 selection = emptySet()
                                 busy = "Extracting"
@@ -2384,7 +2413,8 @@ fun ZWrapApp(
                                 }
                             }) {
                                 Text(
-                                    "Extract to ./${entry.name.substringBeforeLast('.')}/"
+                                    "Extract to ${entry.name.substringBeforeLast('.')}/",
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -2410,27 +2440,41 @@ fun ZWrapApp(
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.horizontalScroll(rememberScrollState())
-                        ) {
+                        Text(
+                            "Format",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("7z", "zip", "tar", "gzip", "xz", "bzip2", "zstd")
                                 .forEach { format ->
                                     FilterChip(
                                         selected = createFormat == format,
                                         onClick = { createFormat = format },
                                         label = { Text(format) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                        ),
                                         shape = CircleShape
                                     )
                                 }
                         }
-                        Text("Level: $createLevel")
+                        Text(
+                            "Compression level: $createLevel",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(0, 1, 5, 9).forEach { level ->
                                 FilterChip(
                                     selected = createLevel == level,
                                     onClick = { createLevel = level },
                                     label = { Text(level.toString()) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
                                     shape = CircleShape
                                 )
                             }
@@ -2484,7 +2528,8 @@ fun ZWrapApp(
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    Button(
+                        shape = CircleShape,
                         onClick = {
                             val sources = if (selectedEntries.isNotEmpty()) {
                                 selectedEntries.map { it.file }
