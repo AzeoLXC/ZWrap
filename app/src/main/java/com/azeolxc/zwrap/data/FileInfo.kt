@@ -1,0 +1,152 @@
+package com.azeolxc.zwrap.data
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.os.Build
+import java.io.File
+import java.security.MessageDigest
+import java.util.Locale
+
+data class InfoRow(val label: String, val value: String)
+
+fun formatSizeExact(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    val units = arrayOf("KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = -1
+    while (value >= 1024 && unit < units.lastIndex) {
+        value /= 1024
+        unit++
+    }
+    return String.format(Locale.US, "%.2f%s (%dB)", value, units[unit], bytes)
+}
+
+fun md5Of(file: File): String? = runCatching {
+    val digest = MessageDigest.getInstance("MD5")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(128 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            digest.update(buffer, 0, read)
+        }
+    }
+    digest.digest().joinToString("") { "%02x".format(it) }
+}.getOrNull()
+
+private val AUDIO_EXTENSIONS = setOf(
+    "mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma", "amr"
+)
+private val IMAGE_EXTENSIONS = setOf(
+    "png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "heif", "avif"
+)
+
+fun detailedInfo(context: Context, entry: FileEntry): List<InfoRow> {
+    val rows = mutableListOf<InfoRow>()
+    val file = entry.file
+    if (entry.isDirectory) {
+        var count = 0L
+        var size = 0L
+        file.walkTopDown().forEach { child ->
+            if (child.isFile) {
+                count++
+                size += child.length()
+            }
+        }
+        rows += InfoRow("File count", count.toString())
+        rows += InfoRow("Size", formatSizeExact(size))
+        return rows
+    }
+    rows += InfoRow("Size", formatSizeExact(entry.size))
+    md5Of(file)?.let { rows += InfoRow("MD5", it) }
+    val ext = entry.extension.lowercase()
+    when {
+        ext == "apk" -> apkInfo(context, file, rows)
+        isArchive(file) -> archiveInfo(file, ext, rows)
+        ext in AUDIO_EXTENSIONS -> audioInfo(file, rows)
+        ext in IMAGE_EXTENSIONS -> imageInfo(file, rows)
+    }
+    return rows
+}
+
+private fun apkInfo(context: Context, file: File, rows: MutableList<InfoRow>) {
+    val info = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageArchiveInfo(
+                file.absolutePath,
+                android.content.pm.PackageManager.PackageInfoFlags.of(0)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+        }
+    }.getOrNull() ?: return
+    rows += InfoRow("Name", info.packageName)
+    info.versionName?.let { rows += InfoRow("Version", it) }
+    val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        info.longVersionCode
+    } else {
+        @Suppress("DEPRECATION")
+        info.versionCode.toLong()
+    }
+    rows += InfoRow("Version code", code.toString())
+    info.applicationInfo?.minSdkVersion?.takeIf { it > 0 }?.let {
+        rows += InfoRow("SDK", "API $it+")
+    }
+}
+
+private fun archiveInfo(file: File, ext: String, rows: MutableList<InfoRow>) {
+    rows += InfoRow("Type", ext)
+    val entries = ArchiveEngine.list(file, null).getOrNull() ?: return
+    val files = entries.filter { !it.isDirectory }
+    val contentSize = files.sumOf { it.size }
+    rows += InfoRow("File count", files.size.toString())
+    rows += InfoRow("Content size", formatSizeExact(contentSize))
+    if (contentSize > 0) {
+        val ratio = file.length() * 100 / contentSize
+        rows += InfoRow("Compression ratio", "$ratio%")
+    }
+}
+
+private fun audioInfo(file: File, rows: MutableList<InfoRow>) {
+    val retriever = MediaMetadataRetriever()
+    runCatching {
+        retriever.setDataSource(file.absolutePath)
+        retriever.extractMetadata(
+            MediaMetadataRetriever.METADATA_KEY_DURATION
+        )?.toLongOrNull()?.let { ms ->
+            val totalSeconds = ms / 1000
+            rows += InfoRow(
+                "Duration",
+                String.format(
+                    Locale.US, "%02d:%02d",
+                    totalSeconds / 60, totalSeconds % 60
+                )
+            )
+        }
+        retriever.extractMetadata(
+            MediaMetadataRetriever.METADATA_KEY_TITLE
+        )?.takeIf { it.isNotBlank() }?.let { rows += InfoRow("Title", it) }
+        rows += InfoRow(
+            "Artist",
+            retriever.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_ARTIST
+            )?.takeIf { it.isNotBlank() } ?: "None"
+        )
+        retriever.extractMetadata(
+            MediaMetadataRetriever.METADATA_KEY_BITRATE
+        )?.let { rows += InfoRow("Bitrate", it) }
+    }
+    runCatching { retriever.release() }
+}
+
+private fun imageInfo(file: File, rows: MutableList<InfoRow>) {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, options)
+    if (options.outWidth > 0 && options.outHeight > 0) {
+        rows += InfoRow(
+            "Resolution", "${options.outWidth}x${options.outHeight}"
+        )
+    }
+}
