@@ -820,9 +820,10 @@ fun ZWrapApp(
                                     searchQuery != null ||
                                     safStack.isNotEmpty() ||
                                     safTree != null ||
-                                    volumes.none {
-                                        it.path == currentDir.absolutePath
-                                    },
+                                    (currentDir.parentFile != null &&
+                                        volumes.none {
+                                            it.path == currentDir.absolutePath
+                                        }),
                                 onClick = {
                                 val parent = currentDir.parentFile
                                 when {
