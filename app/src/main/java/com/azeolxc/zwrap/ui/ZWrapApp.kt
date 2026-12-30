@@ -27,6 +27,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -2321,7 +2322,19 @@ fun ZWrapApp(
                                             color = MaterialTheme.colorScheme
                                                 .onSurfaceVariant
                                         )
-                                        Text(row.value)
+                                        if (row.label == "MD5") {
+                                            SelectionContainer {
+                                                Text(
+                                                    row.value,
+                                                    fontSize = 12.sp,
+                                                    fontFamily = androidx.compose.ui
+                                                        .text.font.FontFamily.Monospace,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        } else {
+                                            Text(row.value)
+                                        }
                                     }
                                 }
                                 Text(
