@@ -4,8 +4,10 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +25,28 @@ class MainActivity : ComponentActivity() {
             val prefs = remember { Prefs(this@MainActivity) }
             val systemDark = isSystemInDarkTheme()
             var darkTheme by remember { mutableStateOf(prefs.darkTheme ?: systemDark) }
+            SideEffect {
+                // Status bar icons must follow the in-app theme, not
+                // only the system theme enableEdgeToEdge saw at start.
+                enableEdgeToEdge(
+                    statusBarStyle = if (darkTheme) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    },
+                    navigationBarStyle = if (darkTheme) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    }
+                )
+            }
             ZWrapTheme(darkTheme = darkTheme) {
                 ZWrapApp(
                     darkTheme = darkTheme,
