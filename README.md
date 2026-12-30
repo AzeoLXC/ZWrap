@@ -1,4 +1,4 @@
-![ZWrap](assets/banner.jpg)
+![ZWrap](assets/banner.webp)
 
 A fast, no-nonsense archive manager and file browser for Android. Create,
 open, and extract archives right on your phone, fully offline.
