@@ -48,10 +48,24 @@ fun detailedInfo(context: Context, entry: FileEntry): List<InfoRow> {
     if (entry.isDirectory) {
         var count = 0L
         var size = 0L
-        file.walkTopDown().forEach { child ->
-            if (child.isFile) {
-                count++
-                size += child.length()
+        val stack = ArrayDeque<File>()
+        stack.addLast(file)
+        while (stack.isNotEmpty()) {
+            val dir = stack.removeLast()
+            dir.listFiles()?.forEach { child ->
+                val isLink = runCatching {
+                    android.system.OsConstants.S_ISLNK(
+                        android.system.Os.lstat(child.absolutePath).st_mode
+                    )
+                }.getOrDefault(false)
+                when {
+                    isLink -> Unit
+                    child.isDirectory -> stack.addLast(child)
+                    child.isFile -> {
+                        count++
+                        size += child.length()
+                    }
+                }
             }
         }
         rows += InfoRow("File count", count.toString())
@@ -60,7 +74,7 @@ fun detailedInfo(context: Context, entry: FileEntry): List<InfoRow> {
     }
     rows += InfoRow("Size", formatSizeExact(entry.size))
     md5Of(file)?.let { rows += InfoRow("MD5", it) }
-    val ext = entry.extension.lowercase()
+    val ext = entry.extension.lowercase(java.util.Locale.ROOT)
     when {
         ext == "apk" -> apkInfo(context, file, rows)
         isArchive(file) -> archiveInfo(file, ext, rows)
@@ -82,7 +96,7 @@ private fun apkInfo(context: Context, file: File, rows: MutableList<InfoRow>) {
             context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
         }
     }.getOrNull() ?: return
-    rows += InfoRow("Name", info.packageName)
+    rows += InfoRow("Package", info.packageName)
     info.versionName?.let { rows += InfoRow("Version", it) }
     val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         info.longVersionCode
