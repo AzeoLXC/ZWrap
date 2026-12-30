@@ -1,5 +1,6 @@
 package com.azeolxc.zwrap
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,6 +18,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        requestHighestRefreshRate()
         setContent {
             val prefs = remember { Prefs(this@MainActivity) }
             val systemDark = isSystemInDarkTheme()
@@ -31,5 +33,30 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    // Many OEMs keep apps at 60 Hz unless the window asks for the
+    // panel's fastest mode. Vote for the highest refresh rate the
+    // display offers at its current resolution; the system still
+    // decides, and 60 Hz panels simply stay at 60.
+    private fun requestHighestRefreshRate() {
+        val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay
+        } ?: return
+        val current = display.mode
+        val fastest = display.supportedModes
+            .filter {
+                it.physicalWidth == current.physicalWidth &&
+                    it.physicalHeight == current.physicalHeight
+            }
+            .maxByOrNull { it.refreshRate }
+            ?: return
+        if (fastest.refreshRate <= current.refreshRate) return
+        val attributes = window.attributes
+        attributes.preferredRefreshRate = fastest.refreshRate
+        window.attributes = attributes
     }
 }
