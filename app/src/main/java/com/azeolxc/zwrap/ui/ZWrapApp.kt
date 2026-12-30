@@ -58,7 +58,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -214,8 +213,13 @@ fun ZWrapApp(
         dialogClosing = true
         scope.launch {
             kotlinx.coroutines.delay(160)
-            if (dialog == closingDialog) dialog = null
-            dialogClosing = false
+            // A dialog reopened under the same name within the
+            // animation (archive password retry) resets
+            // dialogClosing; the stale timer must not close it.
+            if (dialog == closingDialog && dialogClosing) {
+                dialog = null
+                dialogClosing = false
+            }
         }
     }
     var dialogEntry by remember { mutableStateOf<FileEntry?>(null) }
@@ -238,8 +242,16 @@ fun ZWrapApp(
     var extractOverwrite by remember { mutableStateOf(ArchiveEngine.Overwrite.SKIP) }
 
     fun refreshVolumes() {
-        volumes = listStorageVolumes(context)
-        hasAccess = hasAllFilesAccess()
+        // Volume enumeration is IPC plus statfs; keep it off the
+        // main thread. The initial list stays synchronous so the
+        // drawer and back handling are correct from first frame.
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                listStorageVolumes(context)
+            }
+            volumes = loaded
+            hasAccess = hasAllFilesAccess()
+        }
     }
 
     // SD cards and USB drives come and go; refresh the volume list on
@@ -261,26 +273,38 @@ fun ZWrapApp(
         onDispose { context.unregisterReceiver(receiver) }
     }
 
+    // Monotonic token so a slow stale load (root listing, search)
+    // cannot publish over a newer folder's entries.
+    val loadGeneration = remember { java.util.concurrent.atomic.AtomicInteger() }
+
     suspend fun loadEntries() {
+        val generation = loadGeneration.incrementAndGet()
         loading = true
+        // Snapshot every input before leaving the main thread; the
+        // IO block must not read live state mid-flight.
+        val dir = currentDir
         val query = searchQuery
-        val filter = searchFilter
+        // The category filter belongs to search mode only; applying
+        // it to a normal listing hid files with no chip to clear.
+        val filter = if (query == null) null else searchFilter
         val mode = sortMode
         val descending = sortDescending
+        val hidden = showHidden
+        val root = rootEnabled
         // Listing, filtering, and sorting all run off the main
         // thread; only the finished list is published to state.
-        entries = withContext(Dispatchers.IO) {
+        val loadedEntries = withContext(Dispatchers.IO) {
             val loaded = if (query.isNullOrBlank()) {
-                val normal = FileRepository.list(currentDir, showHidden)
-                if (normal.isEmpty() && rootEnabled &&
-                    !currentDir.absolutePath.startsWith("/storage")
+                val normal = FileRepository.list(dir, hidden)
+                if (normal.isEmpty() && root &&
+                    !dir.absolutePath.startsWith("/storage")
                 ) {
-                    FileRepository.listRoot(currentDir, showHidden)
+                    FileRepository.listRoot(dir, hidden)
                 } else {
                     normal
                 }
             } else {
-                FileRepository.search(currentDir, query, showHidden)
+                FileRepository.search(dir, query, hidden)
             }
             // FileEntry.extension is uppercase, so compare uppercase.
             val filtered = when (filter) {
@@ -295,7 +319,10 @@ fun ZWrapApp(
             }
             sortEntries(filtered, mode, descending)
         }
-        loading = false
+        if (generation == loadGeneration.get()) {
+            entries = loadedEntries
+            loading = false
+        }
     }
 
     LaunchedEffect(currentDir, sortMode, sortDescending, showHidden, searchQuery, searchFilter) {
@@ -339,7 +366,7 @@ fun ZWrapApp(
                 }
                 result.sortedWith(
                     compareByDescending<SafEntry> { it.isDirectory }
-                        .thenBy { it.name.lowercase() }
+                        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
                 )
             }
         }
@@ -366,12 +393,16 @@ fun ZWrapApp(
                         Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
             }
+            archiveFile = null
             safTree = uri
             safStack = emptyList()
         }
     }
 
     fun navigateTo(dir: File) {
+        // Leaving via the drawer must also leave the archive view,
+        // which otherwise keeps covering the destination folder.
+        archiveFile = null
         safTree = null
         searchQuery = null
         searchFilter = null
@@ -410,6 +441,7 @@ fun ZWrapApp(
             }.onFailure { error ->
                 dialogEntry = FileEntry(file, false, file.length(), file.lastModified(), null)
                 dialogText = ""
+                dialogClosing = false
                 dialog = "archive-password"
                 scope.launch {
                     snackbar.showSnackbar(error.message ?: "Password required")
@@ -480,6 +512,7 @@ fun ZWrapApp(
                 }
                 rootEnabled = granted
                 prefs.rootEnabled = granted
+                if (granted) loadEntries()
                 snackbar.showSnackbar(
                     if (granted) "Root enabled" else "Root access denied or unavailable"
                 )
@@ -507,7 +540,9 @@ fun ZWrapApp(
         currentDir.parentFile?.let { currentDir = it }
     }
 
-    val selectedEntries = entries.filter { it.file.absolutePath in selection }
+    val selectedEntries = remember(entries, selection) {
+        entries.filter { it.file.absolutePath in selection }
+    }
     val currentVolume = volumes.firstOrNull {
         currentDir.absolutePath == it.path ||
             currentDir.absolutePath.startsWith(it.path + "/")
@@ -906,7 +941,10 @@ fun ZWrapApp(
                                                 .focusRequester(focusRequester)
                                         )
                                     }
-                                    IconButton(onClick = { searchQuery = null }) {
+                                    IconButton(onClick = {
+                                        searchQuery = null
+                                        searchFilter = null
+                                    }) {
                                         Icon(
                                             Icons.Filled.Close,
                                             contentDescription = "Close search",
@@ -1277,6 +1315,8 @@ fun ZWrapApp(
                                             onClick = {
                                                 dialogText = "archive"
                                                 createPassword = ""
+                                                createSplit = ""
+                                                createDeleteSources = false
                                                 dialog = "create-archive"
                                                 showOverflowMenu = false
                                             }
@@ -1393,7 +1433,10 @@ fun ZWrapApp(
                                 }
                                 runCatching { context.startActivity(intent) }
                             }) { Text("Grant") }
-                            TextButton(onClick = { refreshVolumes() }) { Text("Recheck") }
+                            TextButton(onClick = {
+                                refreshVolumes()
+                                scope.launch { loadEntries() }
+                            }) { Text("Recheck") }
                         }
                     }
                 }
@@ -1430,6 +1473,8 @@ fun ZWrapApp(
                                     "archive"
                                 }
                                 createPassword = ""
+                                createSplit = ""
+                                createDeleteSources = false
                                 dialog = "create-archive"
                             }
                             SelectionAction(ShareVector, "Share") {
@@ -1473,15 +1518,29 @@ fun ZWrapApp(
                             )
                             TextButton(onClick = {
                                 val clip = clipboard!!
-                                clipboard = null
-                                runOperation(
-                                    {
+                                val destination = currentDir
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
                                         FileRepository.transfer(
-                                            clip.entries, currentDir, clip.move
+                                            clip.entries, destination, clip.move
                                         )
-                                    },
-                                    if (clip.move) "Moved" else "Copied"
-                                )
+                                    }
+                                    loadEntries()
+                                    // Keep the clipboard on failure so
+                                    // the paste can be retried after
+                                    // resolving the conflict.
+                                    if (result.isSuccess) clipboard = null
+                                    launch {
+                                        snackbar.showSnackbar(
+                                            if (result.isSuccess) {
+                                                if (clip.move) "Moved" else "Copied"
+                                            } else {
+                                                result.exceptionOrNull()?.message
+                                                    ?: "Operation failed"
+                                            }
+                                        )
+                                    }
+                                }
                             }) { Text("Paste here") }
                             TextButton(onClick = { clipboard = null }) { Text("Cancel") }
                         }
@@ -1576,6 +1635,8 @@ fun ZWrapApp(
                                 fabExpanded = false
                                 dialogText = "archive"
                                 createPassword = ""
+                                createSplit = ""
+                                createDeleteSources = false
                                 dialog = "create-archive"
                             }
                             Spacer(Modifier.height(12.dp))
@@ -1744,7 +1805,7 @@ fun ZWrapApp(
                             onRefresh = {
                                 refreshing = true
                                 scope.launch {
-                                    volumes = listStorageVolumes(context)
+                                    refreshVolumes()
                                     loadEntries()
                                     refreshing = false
                                 }
@@ -1781,7 +1842,7 @@ fun ZWrapApp(
                             onRefresh = {
                                 refreshing = true
                                 scope.launch {
-                                    volumes = listStorageVolumes(context)
+                                    refreshVolumes()
                                     loadEntries()
                                     refreshing = false
                                 }
@@ -1987,6 +2048,8 @@ fun ZWrapApp(
                         dialogText = entry.name.substringBeforeLast('.')
                         createFormat = "zip"
                         createPassword = ""
+                        createSplit = ""
+                        createDeleteSources = false
                         dialog = "create-archive"
                     }
                     item(ArchiveVector, "Compress to *.7z") {
@@ -1994,12 +2057,16 @@ fun ZWrapApp(
                         dialogText = entry.name.substringBeforeLast('.')
                         createFormat = "7z"
                         createPassword = ""
+                        createSplit = ""
+                        createDeleteSources = false
                         dialog = "create-archive"
                     }
                     item(SortVector, "Compress...") {
                         selection = setOf(entry.file.absolutePath)
                         dialogText = entry.name.substringBeforeLast('.')
                         createPassword = ""
+                        createSplit = ""
+                        createDeleteSources = false
                         dialog = "create-archive"
                     }
                 }
@@ -2750,9 +2817,23 @@ fun ZWrapApp(
                                         output = output,
                                         format = createFormat,
                                         level = createLevel,
-                                        password = createPassword.ifEmpty { null },
+                                        // Hidden fields must not send
+                                        // stale values: password only
+                                        // exists for 7z/zip, split is
+                                        // hidden for zstd.
+                                        password = if (createFormat == "7z" ||
+                                            createFormat == "zip"
+                                        ) {
+                                            createPassword.ifEmpty { null }
+                                        } else {
+                                            null
+                                        },
                                         encryptHeaders = createEncryptHeaders,
-                                        splitMegabytes = createSplit.toIntOrNull(),
+                                        splitMegabytes = if (createFormat == "zstd") {
+                                            null
+                                        } else {
+                                            createSplit.toIntOrNull()
+                                        },
                                         deleteSources = createDeleteSources
                                     )
                                 }
@@ -2770,7 +2851,9 @@ fun ZWrapApp(
                                 }
                             }
                         },
-                        enabled = dialogText.isNotBlank()
+                        enabled = dialogText.isNotBlank() &&
+                            !dialogText.contains('/') &&
+                            !dialogText.contains('\\')
                     ) { Text("Create") }
                 },
                 dismissButton = {
@@ -3041,8 +3124,8 @@ private val PlayVector by lazy { lineIcon("Play") {
     }
 }
 
-private val FolderVector: ImageVector
-    get() = ImageVector.Builder(
+private val FolderVector: ImageVector by lazy {
+    ImageVector.Builder(
         name = "Folder", defaultWidth = 24.dp, defaultHeight = 24.dp,
         viewportWidth = 24f, viewportHeight = 24f
     ).apply {
@@ -3056,6 +3139,7 @@ private val FolderVector: ImageVector
             close()
         }
     }.build()
+}
 
 
 private fun toggle(selection: Set<String>, entry: FileEntry): Set<String> {
