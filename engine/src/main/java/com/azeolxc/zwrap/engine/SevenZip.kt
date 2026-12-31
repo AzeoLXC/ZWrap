@@ -1,41 +1,39 @@
 package com.azeolxc.zwrap.engine
 
-/**
- * Entry point to the native 7-Zip engine.
- *
- * Arguments follow the 7zz command line, for example
- * `listOf("a", "-t7z", "-psecret", "-mhe=on", archive, file)` to create
- * a password-protected 7z archive with encrypted headers, or
- * `listOf("x", "-psecret", "-o/out", archive)` to extract one.
- *
- * The engine keeps process-wide state, so calls are serialized here.
- * Callers that need progress or cancellation get a richer API in a
- * later phase; this surface proves the engine itself.
- */
 object SevenZip {
 
-    /**
-     * Compresses one file to zstd. Upstream 7-Zip bundles only the
-     * decoder, so creation goes through the zstd library directly.
-     */
+    private val loadFailure: String? by lazy {
+        val error = runCatching {
+            System.loadLibrary("zwrap_engine")
+        }.exceptionOrNull()
+        error?.let { it.message ?: it.javaClass.simpleName }
+    }
+
     @Synchronized
     fun compressZstd(
         input: java.io.File,
         output: java.io.File,
         level: Int
     ): Result {
-        val error = nativeCompressZstd(
-            input.absolutePath,
-            output.absolutePath,
-            level.coerceIn(1, 19)
-        )
+        loadFailure?.let { return Result(exitCode = -1, output = it) }
+        val error = runCatching {
+            nativeCompressZstd(
+                input.absolutePath,
+                output.absolutePath,
+                level.coerceIn(1, 19)
+            )
+        }.getOrElse {
+            return Result(
+                exitCode = -1,
+                output = it.message ?: "Native engine failed"
+            )
+        }
         return if (error.isEmpty()) {
             Result(exitCode = 0, output = "")
         } else {
             Result(exitCode = 1, output = error)
         }
     }
-
 
     data class Result(
         val exitCode: Int,
@@ -44,13 +42,17 @@ object SevenZip {
         val isSuccess: Boolean get() = exitCode == 0
     }
 
-    init {
-        System.loadLibrary("zwrap_engine")
-    }
-
     @Synchronized
     fun run(arguments: List<String>): Result {
-        val raw = nativeRun(arguments.toTypedArray())
+        loadFailure?.let { return Result(exitCode = -1, output = it) }
+        val raw = runCatching {
+            nativeRun(arguments.toTypedArray())
+        }.getOrElse {
+            return Result(
+                exitCode = -1,
+                output = it.message ?: "Native engine failed"
+            )
+        }
         return Result(
             exitCode = raw.getOrNull(0)?.toIntOrNull() ?: -1,
             output = raw.getOrNull(1).orEmpty()
