@@ -26,10 +26,12 @@ fun sortEntries(
     mode: SortMode,
     descending: Boolean
 ): List<FileEntry> {
-    // Sort keys are computed once per entry, not per comparison;
-    // the extension getter allocates an uppercase copy per call.
     val keyed = entries.map {
-        Triple(it, it.name.lowercase(Locale.ROOT), it.extension)
+        Triple(
+            it,
+            it.name.lowercase(Locale.ROOT),
+            if (mode == SortMode.TYPE) it.extension else ""
+        )
     }
     val comparator = when (mode) {
         SortMode.NAME -> compareBy<Triple<FileEntry, String, String>> { it.second }
@@ -40,10 +42,9 @@ fun sortEntries(
         SortMode.TYPE -> compareBy<Triple<FileEntry, String, String>> { it.third }
             .thenBy { it.second }
     }
-    // Folders always stay on top, like the reference layout, whichever
-    // direction the files themselves are sorted in.
-    val folders = keyed.filter { it.first.isDirectory }.sortedWith(comparator)
-    val files = keyed.filterNot { it.first.isDirectory }.sortedWith(comparator)
+    val (folderKeyed, fileKeyed) = keyed.partition { it.first.isDirectory }
+    val folders = folderKeyed.sortedWith(comparator)
+    val files = fileKeyed.sortedWith(comparator)
     val ordered = if (descending) {
         folders.reversed() + files.reversed()
     } else {
@@ -78,8 +79,6 @@ fun formatSize(bytes: Long): String {
     return String.format(Locale.US, "%.1f %s", value, units[unit])
 }
 
-// SimpleDateFormat is not thread-safe and java.time needs API 26,
-// so format under a lock to stay safe on minSdk 24.
 private val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
 
 fun formatDate(millis: Long): String =
