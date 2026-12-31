@@ -8,7 +8,6 @@ data class ArchiveEntryInfo(
     val size: Long,
     val isDirectory: Boolean,
     val modified: String,
-    // Symlink/hardlink target as listed by 7-Zip, empty for plain entries.
     val link: String = ""
 )
 
@@ -20,10 +19,11 @@ val ARCHIVE_EXTENSIONS = setOf(
 
 fun isArchive(file: File): Boolean {
     val name = file.name.lowercase()
-    if (name.endsWith(".tar.gz") || name.endsWith(".tar.bz2") ||
-        name.endsWith(".tar.xz") || name.endsWith(".tar.zst")
+    val base = if (name.endsWith(".001")) name.dropLast(4) else name
+    if (base.endsWith(".tar.gz") || base.endsWith(".tar.bz2") ||
+        base.endsWith(".tar.xz") || base.endsWith(".tar.zst")
     ) return true
-    return file.extension.lowercase() in ARCHIVE_EXTENSIONS
+    return base.substringAfterLast('.', "") in ARCHIVE_EXTENSIONS
 }
 
 fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
@@ -44,8 +44,6 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
 
     for (rawLine in output.lineSequence()) {
         val line = rawLine.trim()
-        // With -ba the listing has no header block or separator;
-        // entries start directly with Path lines.
         if (line.startsWith("----------")) continue
         when {
             line.startsWith("Path = ") -> {
@@ -66,19 +64,17 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
                 modified = line.removePrefix("Modified = ").trim()
             line.startsWith("Link = ") ->
                 link = line.removePrefix("Link = ").trim()
-            line.isEmpty() -> flush()
         }
     }
     flush()
     return entries
 }
 
-/**
- * Extraction safety gate. Entries that would escape the destination
- * (absolute paths or parent traversal) reject the whole extraction,
- * and absurd totals are refused before anything is written.
- */
 private val DRIVE_PREFIX = Regex("^[A-Za-z]:")
+private val TEST_FILES = Regex("(?m)^Files:\\s*(\\d+)")
+private val TEST_FOLDERS = Regex("(?m)^Folders:\\s*(\\d+)")
+private val TEST_SIZE = Regex("(?m)^Size:\\s*(\\d+)")
+private val TEST_COMPRESSED = Regex("(?m)^Compressed:\\s*(\\d+)")
 
 fun validateExtraction(entries: List<ArchiveEntryInfo>): Result<Unit> {
     for (entry in entries) {
@@ -91,9 +87,6 @@ fun validateExtraction(entries: List<ArchiveEntryInfo>): Result<Unit> {
                 IllegalStateException("Unsafe entry path: ${entry.path}")
             )
         }
-        // A link entry pointing outside would let a later entry
-        // write through it, escaping the destination despite a
-        // clean entry path.
         val link = entry.link.replace('\\', '/')
         if (link.isNotEmpty() && (link.startsWith("/") ||
                 link.split('/').any { it == ".." } ||
@@ -130,6 +123,30 @@ fun validateExtraction(entries: List<ArchiveEntryInfo>): Result<Unit> {
     return Result.success(Unit)
 }
 
+fun archiveOverwriteEntry(
+    entries: List<ArchiveEntryInfo>,
+    destination: File,
+    archive: File
+): ArchiveEntryInfo? {
+    val protected = mutableSetOf(canonicalPath(archive))
+    val parent = archive.parentFile
+    if (parent != null && archive.name.endsWith(".001")) {
+        val base = archive.name.dropLast(4)
+        parent.listFiles()?.forEach { sibling ->
+            val suffix = sibling.name.removePrefix("$base.")
+            if (sibling.name.startsWith("$base.") &&
+                suffix.isNotEmpty() && suffix.all { it.isDigit() }
+            ) {
+                protected += canonicalPath(sibling)
+            }
+        }
+    }
+    return entries.firstOrNull { entry ->
+        val target = File(destination, entry.path.replace('\\', '/'))
+        canonicalPath(target) in protected
+    }
+}
+
 object ArchiveEngine {
 
     fun list(archive: File, password: String?): Result<List<ArchiveEntryInfo>> {
@@ -162,29 +179,31 @@ object ArchiveEngine {
         if (!password.isNullOrEmpty()) args += "-p$password"
         args += archive.absolutePath
         val result = SevenZip.run(args)
-        fun stat(label: String): Long? =
-            Regex("(?m)^$label:\\s*(\\d+)").findAll(result.output)
+        fun stat(pattern: Regex): Long? =
+            pattern.findAll(result.output)
                 .lastOrNull()?.groupValues?.get(1)?.toLongOrNull()
-        // Some formats print no summary block on test; fall back to
-        // the listing so the report always carries real numbers.
-        val listing = if (stat("Files") == null) {
+        val files = stat(TEST_FILES)
+        val listing = if (files == null) {
             list(archive, password).getOrNull()
         } else {
             null
         }
+        val detailLines = ArrayDeque<String>()
+        for (line in result.output.lineSequence()) {
+            if (line.isBlank()) continue
+            if (detailLines.size == 12) detailLines.removeFirst()
+            detailLines.addLast(line)
+        }
         return TestReport(
             success = result.isSuccess,
-            files = stat("Files")
+            files = files
                 ?: listing?.count { !it.isDirectory }?.toLong(),
-            folders = stat("Folders")
+            folders = stat(TEST_FOLDERS)
                 ?: listing?.count { it.isDirectory }?.toLong(),
-            size = stat("Size")
+            size = stat(TEST_SIZE)
                 ?: listing?.filter { !it.isDirectory }?.sumOf { it.size },
-            compressed = stat("Compressed") ?: archive.length(),
-            detail = result.output.lineSequence()
-                .filter { it.isNotBlank() }
-                .toList().takeLast(12)
-                .joinToString("\n")
+            compressed = stat(TEST_COMPRESSED) ?: archive.length(),
+            detail = detailLines.joinToString("\n")
         )
     }
 
@@ -200,6 +219,16 @@ object ArchiveEngine {
             return Result.failure(it)
         }
         validateExtraction(listing).getOrElse { return Result.failure(it) }
+        if (overwrite == Overwrite.OVERWRITE) {
+            archiveOverwriteEntry(listing, destination, archive)?.let { entry ->
+                return Result.failure(
+                    IllegalStateException(
+                        "Extraction would overwrite the archive itself: " +
+                            entry.path
+                    )
+                )
+            }
+        }
         destination.mkdirs()
         val args = mutableListOf("x", "-y")
         args += when (overwrite) {
@@ -211,9 +240,6 @@ object ArchiveEngine {
         args += "-o${destination.absolutePath}"
         args += archive.absolutePath
         val result = SevenZip.run(args)
-        // Exit 1 is a non-fatal 7-Zip warning (for example one
-        // unreadable entry); the rest was still extracted, so
-        // reporting total failure would misstate what happened.
         return if (result.isSuccess || result.exitCode == 1) {
             Result.success(Unit)
         } else {
@@ -250,10 +276,11 @@ object ArchiveEngine {
                 )
             }
         }
-        val outputPath = output.absolutePath
-        if (sources.any {
-                outputPath == it.absolutePath ||
-                    outputPath.startsWith(it.absolutePath + "/")
+        val outputPath = canonicalPath(output)
+        if (sources.any { source ->
+                val sourcePath = canonicalPath(source)
+                outputPath == sourcePath ||
+                    outputPath.startsWith(sourcePath.trimEnd('/') + "/")
             }
         ) {
             return Result.failure(
@@ -273,19 +300,16 @@ object ArchiveEngine {
         }
         val result = runCreate(
             sources, output, format, level, password,
-            encryptHeaders, splitMegabytes, deleteSources
+            encryptHeaders, splitMegabytes
         )
-        // Exit 1 is a non-fatal warning: the archive was written.
-        // With deleteSources, 7-Zip already removed the archived
-        // sources, so treating the warning as failure and deleting
-        // the archive would lose both copies.
         if (result.isSuccess ||
             (result.exitCode == 1 && outputWasWritten(output))
         ) {
-            return Result.success(output)
+            if (deleteSources && result.isSuccess) {
+                deleteSourcesOrReport(sources)?.let { return it }
+            }
+            return Result.success(firstVolume(output, splitMegabytes))
         }
-        // The output did not exist before this call, so anything
-        // left behind is a partial archive that would block retry.
         removePartialOutput(output)
         return Result.failure(
             IllegalStateException(
@@ -295,11 +319,25 @@ object ArchiveEngine {
         )
     }
 
-    /**
-     * gzip/bzip2/xz/zstd compress a single stream, so the selection goes
-     * through a temporary tar first and lands as name.tar.<ext>, matching
-     * how archive managers present these formats.
-     */
+    private fun deleteSourcesOrReport(sources: List<File>): Result<File>? {
+        val undeleted = FileRepository.withoutDescendants(sources)
+            .filter { !FileRepository.deleteTree(it) }
+        if (undeleted.isEmpty()) return null
+        return Result.failure(
+            IllegalStateException(
+                "Archive created, but could not delete source: " +
+                    undeleted.first().name
+            )
+        )
+    }
+
+    private fun firstVolume(output: File, splitMegabytes: Int?): File =
+        if (splitMegabytes != null && splitMegabytes > 0) {
+            File(output.absolutePath + ".001")
+        } else {
+            output
+        }
+
     private fun createStream(
         sources: List<File>,
         output: File,
@@ -342,10 +380,8 @@ object ArchiveEngine {
             }
         }
         val tarResult = runCreate(
-            sources, tarFile, "tar", 0, null, false, null, false
+            sources, tarFile, "tar", 0, null, false, null
         )
-        // A warning may mean a source was skipped, so sources are
-        // only deleted after a fully clean run (see below).
         var warned = tarResult.exitCode == 1
         if (!tarResult.isSuccess && !(warned && tarFile.exists())) {
             tarFile.delete()
@@ -364,7 +400,7 @@ object ArchiveEngine {
         } else {
             runCreate(
                 listOf(tarFile), finalOutput, format, streamLevel, null,
-                false, splitMegabytes, true
+                false, splitMegabytes
             )
         }
         if (format != "zstd" && result.exitCode == 1) warned = true
@@ -381,17 +417,13 @@ object ArchiveEngine {
                 )
             )
         }
+        tarFile.delete()
         if (deleteSources && !warned) {
-            sources.forEach { FileRepository.deleteTree(it) }
+            deleteSourcesOrReport(sources)?.let { return it }
         }
-        return Result.success(finalOutput)
+        return Result.success(firstVolume(finalOutput, splitMegabytes))
     }
 
-    /**
-     * Any pre-existing split volume (name.001, name.002, ...) blocks
-     * creation: a new set would overwrite the old volumes, and the
-     * failure cleanup would delete volumes this run never made.
-     */
     private fun existingSplitVolume(output: File): File? {
         val parent = output.parentFile ?: return null
         val prefix = output.name + "."
@@ -408,7 +440,6 @@ object ArchiveEngine {
 
     private fun removePartialOutput(output: File) {
         output.delete()
-        // Split volumes land beside the base name as name.001, .002...
         val parent = output.parentFile ?: return
         val prefix = output.name + "."
         parent.listFiles()?.forEach { file ->
@@ -427,8 +458,7 @@ object ArchiveEngine {
         level: Int,
         password: String?,
         encryptHeaders: Boolean,
-        splitMegabytes: Int?,
-        deleteSources: Boolean
+        splitMegabytes: Int?
     ): SevenZip.Result {
         val args = mutableListOf("a", "-t$format", "-mx=$level", "-y")
         if (!password.isNullOrEmpty()) {
@@ -439,7 +469,6 @@ object ArchiveEngine {
         if (splitMegabytes != null && splitMegabytes > 0) {
             args += "-v${splitMegabytes}m"
         }
-        if (deleteSources) args += "-sdel"
         args += output.absolutePath
         sources.forEach { args += it.absolutePath }
         return SevenZip.run(args)
