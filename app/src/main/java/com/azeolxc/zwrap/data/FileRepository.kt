@@ -4,18 +4,30 @@ import java.io.File
 import android.system.Os
 import android.system.OsConstants
 
+internal fun canonicalPath(file: File): String =
+    runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+
 object FileRepository {
 
-    // java.nio.file needs API 26; Os.lstat works from API 21.
     private fun isSymlink(file: File): Boolean = runCatching {
         OsConstants.S_ISLNK(Os.lstat(file.absolutePath).st_mode)
     }.getOrDefault(false)
 
-    /**
-     * File.exists() follows links, so a broken symlink looks absent
-     * and rename/copy/create would silently write through it.
-     */
     fun existsOrSymlink(file: File): Boolean = file.exists() || isSymlink(file)
+
+    fun withoutDescendants(files: List<File>): List<File> {
+        val kept = mutableListOf<File>()
+        for (file in files.sortedBy { it.absolutePath.length }) {
+            val path = file.absolutePath
+            val covered = kept.any { ancestor ->
+                val ancestorPath = ancestor.absolutePath
+                path == ancestorPath ||
+                    path.startsWith(ancestorPath.trimEnd('/') + "/")
+            }
+            if (!covered) kept += file
+        }
+        return kept
+    }
 
     private fun visibleChildCount(directory: File, showHidden: Boolean): Int? =
         directory.list()?.count { showHidden || !it.startsWith(".") }
@@ -25,7 +37,6 @@ object FileRepository {
         return children
             .filter { showHidden || !it.name.startsWith(".") }
             .map { child ->
-                // Each File call stats again; ask once per child.
                 val directory = child.isDirectory
                 FileEntry(
                     file = child,
@@ -41,10 +52,6 @@ object FileRepository {
             }
     }
 
-    // Root browsing cannot use File.listFiles() outside shared storage:
-    // the app process has no permission there even after su grants root,
-    // because the grant belongs to the su child, not to this process.
-    // Listing therefore runs stat inside su and parses its output.
     fun listRoot(directory: File, showHidden: Boolean): List<FileEntry> {
         val quoted = "'" + directory.absolutePath.replace("'", "'\\''") + "'"
         val globs = if (showHidden) "$quoted/* $quoted/.[!.]*" else "$quoted/*"
@@ -66,8 +73,6 @@ object FileRepository {
         if (parts.size < 4) return null
         val (type, size, modified, path) = parts
         if (path.isBlank()) return null
-        // The hidden-files glob can surface "." and ".." on some
-        // shells; never offer them as deletable entries.
         val name = path.trimEnd('/').substringAfterLast('/')
         if (name == "." || name == "..") return null
         val isDirectory = type.contains("directory")
@@ -82,7 +87,6 @@ object FileRepository {
 
     fun search(root: File, query: String, showHidden: Boolean, limit: Int = 500): List<FileEntry> {
         if (query.isBlank()) return emptyList()
-        val needle = query.lowercase()
         val results = mutableListOf<FileEntry>()
         val stack = ArrayDeque<File>()
         stack.add(root)
@@ -92,7 +96,7 @@ object FileRepository {
             for (child in children) {
                 if (!showHidden && child.name.startsWith(".")) continue
                 val directory = child.isDirectory
-                if (child.name.lowercase().contains(needle)) {
+                if (child.name.contains(query, ignoreCase = true)) {
                     results += FileEntry(
                         file = child,
                         isDirectory = directory,
@@ -141,15 +145,9 @@ object FileRepository {
 
     fun rename(entry: FileEntry, newName: String): Result<File> = runCatching {
         val newName = checkedName(newName)
-        // Renaming to the same name is a no-op, not a conflict with
-        // the file itself.
         if (newName == entry.name) return@runCatching entry.file
         val target = File(entry.file.parentFile, newName)
         if (existsOrSymlink(target)) {
-            // A case-only rename on a case-insensitive filesystem
-            // (FAT/exFAT SD cards) resolves to the same file; allow
-            // it only when the target really is the source, never
-            // when a distinct file or link holds the name.
             val sameFile = newName.equals(entry.name, ignoreCase = true) &&
                 !isSymlink(target) &&
                 runCatching {
@@ -161,11 +159,6 @@ object FileRepository {
         target
     }
 
-    /**
-     * Deletes [file] and, for a real directory, its contents.
-     * A symlink is deleted as a link only: following it would erase
-     * the target folder, which the user never selected.
-     */
     fun deleteTree(file: File): Boolean {
         if (!isSymlink(file) && file.isDirectory) {
             val children = file.listFiles() ?: return false
@@ -179,47 +172,50 @@ object FileRepository {
     }
 
     fun delete(entries: Collection<FileEntry>): Result<Int> = runCatching {
+        val targets = withoutDescendants(entries.map { it.file })
         var deleted = 0
-        for (entry in entries) {
-            if (deleteTree(entry.file)) deleted++
+        for (target in targets) {
+            if (deleteTree(target)) deleted++
         }
-        check(deleted == entries.size) { "Deleted $deleted of ${entries.size}" }
+        check(deleted == targets.size) { "Deleted $deleted of ${targets.size}" }
         deleted
     }
 
-    /**
-     * Copies or moves [entries] into [destination]. Existing files are
-     * never overwritten silently; the caller gets the conflict back.
-     */
     fun transfer(
         entries: Collection<FileEntry>,
         destination: File,
         move: Boolean
     ): Result<Int> = runCatching {
-        // Validate the whole batch before mutating anything, so a
-        // conflict on a later item cannot leave earlier items
-        // already moved with the operation reported as failed.
+        val keptPaths = withoutDescendants(entries.map { it.file })
+            .map { it.absolutePath }
+            .toSet()
+        val batch = entries
+            .filter { it.file.absolutePath in keptPaths }
+            .distinctBy { it.file.absolutePath }
+        val destinationPath = canonicalPath(destination)
         val targets = mutableSetOf<String>()
-        for (entry in entries) {
+        for (entry in batch) {
             val target = File(destination, entry.name)
             check(targets.add(target.absolutePath)) {
                 "Duplicate name: ${entry.name}"
             }
             check(!existsOrSymlink(target)) { "Already exists: ${entry.name}" }
+            val sourcePath = canonicalPath(entry.file)
             check(
-                destination.absolutePath != entry.file.absolutePath &&
-                    !destination.absolutePath.startsWith(entry.file.absolutePath + "/")
+                destinationPath != sourcePath &&
+                    !destinationPath.startsWith(sourcePath.trimEnd('/') + "/")
             ) { "Cannot move a folder into itself" }
         }
+        val buffer = ByteArray(128 * 1024)
         var done = 0
-        for (entry in entries) {
+        for (entry in batch) {
             val target = File(destination, entry.name)
             if (move && entry.file.renameTo(target)) {
                 done++
                 continue
             }
             try {
-                copyRecursively(entry.file, target)
+                copyRecursively(entry.file, target, buffer)
             } catch (error: Throwable) {
                 deleteTree(target)
                 throw error
@@ -234,23 +230,26 @@ object FileRepository {
         done
     }
 
-    private fun copyRecursively(source: File, target: File) {
+    private fun copyRecursively(source: File, target: File, buffer: ByteArray) {
         check(!isSymlink(source)) {
             "Symbolic links are not copied: ${source.name}"
         }
         if (source.isDirectory) {
             check(target.mkdirs() || target.isDirectory) { "Could not create ${target.name}" }
-            // A null listing means unreadable, not empty. Treating it
-            // as empty would let a move delete the real contents.
             val children = source.listFiles()
             check(children != null) { "Could not read folder: ${source.name}" }
             children.forEach { child ->
-                copyRecursively(child, File(target, child.name))
+                copyRecursively(child, File(target, child.name), buffer)
             }
         } else {
+            check(source.isFile) { "Not a regular file: ${source.name}" }
             source.inputStream().use { input ->
                 target.outputStream().use { output ->
-                    input.copyTo(output, bufferSize = 128 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                    }
                 }
             }
             target.setLastModified(source.lastModified())
