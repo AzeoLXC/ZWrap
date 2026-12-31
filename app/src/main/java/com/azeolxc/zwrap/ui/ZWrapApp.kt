@@ -213,9 +213,6 @@ fun ZWrapApp(
         dialogClosing = true
         scope.launch {
             kotlinx.coroutines.delay(160)
-            // A dialog reopened under the same name within the
-            // animation (archive password retry) resets
-            // dialogClosing; the stale timer must not close it.
             if (dialog == closingDialog && dialogClosing) {
                 dialog = null
                 dialogClosing = false
@@ -242,9 +239,6 @@ fun ZWrapApp(
     var extractOverwrite by remember { mutableStateOf(ArchiveEngine.Overwrite.SKIP) }
 
     fun refreshVolumes() {
-        // Volume enumeration is IPC plus statfs; keep it off the
-        // main thread. The initial list stays synchronous so the
-        // drawer and back handling are correct from first frame.
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 listStorageVolumes(context)
@@ -254,8 +248,6 @@ fun ZWrapApp(
         }
     }
 
-    // SD cards and USB drives come and go; refresh the volume list on
-    // every mount change so no volume silently disappears or lingers.
     DisposableEffect(Unit) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, intent: Intent?) = refreshVolumes()
@@ -273,26 +265,18 @@ fun ZWrapApp(
         onDispose { context.unregisterReceiver(receiver) }
     }
 
-    // Monotonic token so a slow stale load (root listing, search)
-    // cannot publish over a newer folder's entries.
     val loadGeneration = remember { java.util.concurrent.atomic.AtomicInteger() }
 
     suspend fun loadEntries() {
         val generation = loadGeneration.incrementAndGet()
         loading = true
-        // Snapshot every input before leaving the main thread; the
-        // IO block must not read live state mid-flight.
         val dir = currentDir
         val query = searchQuery
-        // The category filter belongs to search mode only; applying
-        // it to a normal listing hid files with no chip to clear.
         val filter = if (query == null) null else searchFilter
         val mode = sortMode
         val descending = sortDescending
         val hidden = showHidden
         val root = rootEnabled
-        // Listing, filtering, and sorting all run off the main
-        // thread; only the finished list is published to state.
         val loadedEntries = withContext(Dispatchers.IO) {
             val loaded = if (query.isNullOrBlank()) {
                 val normal = FileRepository.list(dir, hidden)
@@ -306,7 +290,6 @@ fun ZWrapApp(
             } else {
                 FileRepository.search(dir, query, hidden)
             }
-            // FileEntry.extension is uppercase, so compare uppercase.
             val filtered = when (filter) {
                 "Folder" -> loaded.filter { it.isDirectory }
                 "APK" -> loaded.filter { it.extension == "APK" }
@@ -328,7 +311,6 @@ fun ZWrapApp(
     LaunchedEffect(currentDir, sortMode, sortDescending, showHidden, searchQuery, searchFilter) {
         selection = emptySet()
         prefs.lastPath = currentDir.absolutePath
-        // Typing should not spawn a recursive search per keystroke.
         if (!searchQuery.isNullOrBlank()) {
             kotlinx.coroutines.delay(250)
         }
@@ -400,8 +382,6 @@ fun ZWrapApp(
     }
 
     fun navigateTo(dir: File) {
-        // Leaving via the drawer must also leave the archive view,
-        // which otherwise keeps covering the destination folder.
         archiveFile = null
         safTree = null
         searchQuery = null
@@ -413,9 +393,6 @@ fun ZWrapApp(
     fun runOperation(block: () -> Result<*>, successMessage: String) {
         scope.launch {
             val result = withContext(Dispatchers.IO) { block() }
-            // Refresh first so the list updates instantly; the
-            // snackbar suspends until it times out and must never
-            // gate the visible result of an operation.
             loadEntries()
             result.onSuccess {
                 launch { snackbar.showSnackbar(successMessage) }
@@ -430,10 +407,13 @@ fun ZWrapApp(
     fun openArchive(file: File, password: String? = null) {
         busy = "Opening archive"
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                ArchiveEngine.list(file, password)
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    ArchiveEngine.list(file, password)
+                }
+            } finally {
+                busy = null
             }
-            busy = null
             result.onSuccess {
                 archiveFile = file
                 archiveEntries = it
@@ -1526,9 +1506,6 @@ fun ZWrapApp(
                                         )
                                     }
                                     loadEntries()
-                                    // Keep the clipboard on failure so
-                                    // the paste can be retried after
-                                    // resolving the conflict.
                                     if (result.isSuccess) clipboard = null
                                     launch {
                                         snackbar.showSnackbar(
@@ -1699,13 +1676,16 @@ fun ZWrapApp(
                                 TextButton(onClick = {
                                     busy = "Testing archive"
                                     scope.launch {
-                                        val result = withContext(Dispatchers.IO) {
-                                            ArchiveEngine.test(
-                                                archiveFile!!,
-                                                archivePassword.ifEmpty { null }
-                                            )
+                                        val result = try {
+                                            withContext(Dispatchers.IO) {
+                                                ArchiveEngine.test(
+                                                    archiveFile!!,
+                                                    archivePassword.ifEmpty { null }
+                                                )
+                                            }
+                                        } finally {
+                                            busy = null
                                         }
-                                        busy = null
                                         testReport = result
                                         testArchiveName = archiveFile!!.name
                                         dialog = "test-result"
@@ -2030,10 +2010,13 @@ fun ZWrapApp(
                             item(ShieldVector, "Test") {
                                 busy = "Testing archive"
                                 scope.launch {
-                                    val result = withContext(Dispatchers.IO) {
-                                        ArchiveEngine.test(entry.file, null)
+                                    val result = try {
+                                        withContext(Dispatchers.IO) {
+                                            ArchiveEngine.test(entry.file, null)
+                                        }
+                                    } finally {
+                                        busy = null
                                     }
-                                    busy = null
                                     testReport = result
                                     testArchiveName = entry.name
                                     dialog = "test-result"
@@ -2606,14 +2589,17 @@ fun ZWrapApp(
                                 selection = emptySet()
                                 busy = "Extracting"
                                 scope.launch {
-                                    val result = withContext(Dispatchers.IO) {
-                                        ArchiveEngine.extract(
-                                            entry.file, currentDir,
-                                            extractPassword.ifEmpty { null },
-                                            extractOverwrite
-                                        )
+                                    val result = try {
+                                        withContext(Dispatchers.IO) {
+                                            ArchiveEngine.extract(
+                                                entry.file, currentDir,
+                                                extractPassword.ifEmpty { null },
+                                                extractOverwrite
+                                            )
+                                        }
+                                    } finally {
+                                        busy = null
                                     }
-                                    busy = null
                                     loadEntries()
                                     launch {
                                         snackbar.showSnackbar(
@@ -2639,14 +2625,17 @@ fun ZWrapApp(
                                     entry.name.substringBeforeLast('.')
                                 )
                                 scope.launch {
-                                    val result = withContext(Dispatchers.IO) {
-                                        ArchiveEngine.extract(
-                                            entry.file, destination,
-                                            extractPassword.ifEmpty { null },
-                                            extractOverwrite
-                                        )
+                                    val result = try {
+                                        withContext(Dispatchers.IO) {
+                                            ArchiveEngine.extract(
+                                                entry.file, destination,
+                                                extractPassword.ifEmpty { null },
+                                                extractOverwrite
+                                            )
+                                        }
+                                    } finally {
+                                        busy = null
                                     }
-                                    busy = null
                                     loadEntries()
                                     launch {
                                         snackbar.showSnackbar(
@@ -2696,6 +2685,17 @@ fun ZWrapApp(
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            if (selectedEntries.isNotEmpty()) {
+                                "${selectedEntries.size} selected item(s) " +
+                                    "will be archived"
+                            } else {
+                                "${entries.size} item(s) in this view " +
+                                    "will be archived"
+                            },
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             "Format",
@@ -2811,38 +2811,39 @@ fun ZWrapApp(
                             selection = emptySet()
                             busy = "Creating archive"
                             scope.launch {
-                                val result = withContext(Dispatchers.IO) {
-                                    ArchiveEngine.create(
-                                        sources = sources,
-                                        output = output,
-                                        format = createFormat,
-                                        level = createLevel,
-                                        // Hidden fields must not send
-                                        // stale values: password only
-                                        // exists for 7z/zip, split is
-                                        // hidden for zstd.
-                                        password = if (createFormat == "7z" ||
-                                            createFormat == "zip"
-                                        ) {
-                                            createPassword.ifEmpty { null }
-                                        } else {
-                                            null
-                                        },
-                                        encryptHeaders = createEncryptHeaders,
-                                        splitMegabytes = if (createFormat == "zstd") {
-                                            null
-                                        } else {
-                                            createSplit.toIntOrNull()
-                                        },
-                                        deleteSources = createDeleteSources
-                                    )
+                                val result = try {
+                                    withContext(Dispatchers.IO) {
+                                        ArchiveEngine.create(
+                                            sources = sources,
+                                            output = output,
+                                            format = createFormat,
+                                            level = createLevel,
+                                            password = if (createFormat == "7z" ||
+                                                createFormat == "zip"
+                                            ) {
+                                                createPassword.ifEmpty { null }
+                                            } else {
+                                                null
+                                            },
+                                            encryptHeaders = createEncryptHeaders,
+                                            splitMegabytes = if (createFormat == "zstd") {
+                                                null
+                                            } else {
+                                                createSplit.toIntOrNull()
+                                            },
+                                            deleteSources = createDeleteSources
+                                        )
+                                    }
+                                } finally {
+                                    busy = null
                                 }
-                                busy = null
                                 loadEntries()
                                 launch {
                                     snackbar.showSnackbar(
                                         if (result.isSuccess) {
-                                            "Created ${output.name}"
+                                            "Created " +
+                                                (result.getOrNull()?.name
+                                                    ?: output.name)
                                         } else {
                                             result.exceptionOrNull()?.message
                                                 ?: "Archive creation failed"
@@ -2853,7 +2854,9 @@ fun ZWrapApp(
                         },
                         enabled = dialogText.isNotBlank() &&
                             !dialogText.contains('/') &&
-                            !dialogText.contains('\\')
+                            !dialogText.contains('\\') &&
+                            (selectedEntries.isNotEmpty() ||
+                                entries.isNotEmpty())
                     ) { Text("Create") }
                 },
                 dismissButton = {
@@ -2873,8 +2876,6 @@ fun ZWrapApp(
 }
 
 
-// Simple line icons drawn in code so the redesign needs no extra
-// icon-pack dependency (which would grow every APK).
 private fun lineIcon(name: String, draw: PathBuilder.() -> Unit): ImageVector =
     ImageVector.Builder(
         name = name, defaultWidth = 24.dp, defaultHeight = 24.dp,
