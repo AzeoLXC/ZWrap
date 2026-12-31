@@ -2,6 +2,7 @@ package com.azeolxc.zwrap
 
 import com.azeolxc.zwrap.data.ArchiveEngine
 import com.azeolxc.zwrap.data.ArchiveEntryInfo
+import com.azeolxc.zwrap.data.archiveOverwriteEntry
 import com.azeolxc.zwrap.data.isArchive
 import com.azeolxc.zwrap.data.parseArchiveListing
 import com.azeolxc.zwrap.data.validateExtraction
@@ -69,7 +70,6 @@ class ArchiveTest {
                 listOf(ArchiveEntryInfo("a", -1, false, ""))
             ).isFailure
         )
-        // A relative link staying inside the destination is fine.
         assertTrue(
             validateExtraction(
                 listOf(ArchiveEntryInfo("a", 0, false, "", "sub/target"))
@@ -94,8 +94,6 @@ class ArchiveTest {
         val root = java.nio.file.Files.createTempDirectory("zwrap-test").toFile()
         try {
             val source = File(root, "a.txt").apply { writeText("x") }
-            // A leftover .002 without .001 must still block creation
-            // and must survive the rejected attempt untouched.
             val leftover = File(root, "out.7z.002").apply { writeText("old") }
             val result = ArchiveEngine.create(
                 sources = listOf(source),
@@ -119,6 +117,44 @@ class ArchiveTest {
         assertTrue(isArchive(File("a.7z")))
         assertTrue(isArchive(File("a.tar.gz")))
         assertTrue(isArchive(File("a.rar")))
+        assertTrue(isArchive(File("a.zip.001")))
+        assertTrue(isArchive(File("a.tar.gz.001")))
         assertFalse(isArchive(File("a.txt")))
+        assertFalse(isArchive(File("a.zip.002")))
+        assertFalse(isArchive(File("a.001")))
+    }
+
+    @Test
+    fun newlineInEntryNameKeepsLinkAttached() {
+        val output = "Path = a\n\nb\nSize = 5\nLink = /etc\n"
+        val entries = parseArchiveListing(output)
+        assertEquals(1, entries.size)
+        assertEquals("/etc", entries[0].link)
+        assertTrue(validateExtraction(entries).isFailure)
+    }
+
+    @Test
+    fun extractOverwriteOfArchiveItselfIsDetected() {
+        val root = java.nio.file.Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val archive = File(root, "backup.zip").apply { writeText("x") }
+            val clash = listOf(ArchiveEntryInfo("backup.zip", 1, false, ""))
+            assertTrue(
+                archiveOverwriteEntry(clash, root, archive) != null
+            )
+            val clean = listOf(ArchiveEntryInfo("other.txt", 1, false, ""))
+            assertTrue(
+                archiveOverwriteEntry(clean, root, archive) == null
+            )
+            val first = File(root, "a.zip.001").apply { writeText("x") }
+            File(root, "a.zip.002").writeText("y")
+            val volumeClash =
+                listOf(ArchiveEntryInfo("a.zip.002", 1, false, ""))
+            assertTrue(
+                archiveOverwriteEntry(volumeClash, root, first) != null
+            )
+        } finally {
+            root.deleteRecursively()
+        }
     }
 }
