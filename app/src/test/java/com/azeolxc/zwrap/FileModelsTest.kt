@@ -55,8 +55,6 @@ class FileModelsTest {
 
     @Test
     fun sdCardAndUsbDriveBothStayListed() {
-        // Regression guard: removable volumes must never replace each
-        // other just because both are removable or share a label.
         val volumes = dedupeVolumes(
             listOf(
                 StorageVolumeInfo("Device storage", "/storage/emulated/0", false, true, 1, 2),
@@ -98,7 +96,6 @@ class FileModelsTest {
             val folder = File(root, "folder").apply { mkdirs() }
             File(folder, "a.txt").writeText("x")
             val entry = FileEntry(folder, true, 0, 0, null)
-            // Destination == the folder itself used to recurse forever.
             assertTrue(
                 FileRepository.transfer(listOf(entry), folder, move = false)
                     .isFailure
@@ -131,7 +128,6 @@ class FileModelsTest {
             val dest = File(root, "dst").apply { mkdirs() }
             val first = File(source, "first.txt").apply { writeText("1") }
             val second = File(source, "second.txt").apply { writeText("2") }
-            // Second item conflicts; the first must not move either.
             File(dest, "second.txt").writeText("old")
             val entries = listOf(first, second).map {
                 FileEntry(it, false, 1, 0, null)
@@ -173,6 +169,86 @@ class FileModelsTest {
             null,
             FileRepository.parseRootStatLine("directory|4096|1735689600|/system/.")
         )
+    }
+
+    @Test
+    fun deleteBatchWithAncestorAndDescendant() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val folder = File(root, "a").apply { mkdirs() }
+            val inner = File(folder, "b.txt").apply { writeText("x") }
+            val entries = listOf(inner, folder).map {
+                FileEntry(it, it.isDirectory, 0, 0, null)
+            }
+            assertTrue(FileRepository.delete(entries).isSuccess)
+            assertFalse(folder.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun transferBatchWithAncestorAndDescendant() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val folder = File(root, "a").apply { mkdirs() }
+            val inner = File(folder, "b.txt").apply { writeText("x") }
+            val dest = File(root, "dst").apply { mkdirs() }
+            val entries = listOf(folder, inner).map {
+                FileEntry(it, it.isDirectory, 0, 0, null)
+            }
+            assertTrue(
+                FileRepository.transfer(entries, dest, move = true).isSuccess
+            )
+            assertTrue(File(dest, "a/b.txt").exists())
+            assertFalse(folder.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun pasteThroughSymlinkAliasIsRejected() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val real = File(root, "real").apply { mkdirs() }
+            File(real, "a.txt").writeText("x")
+            val link = File(root, "link")
+            val linked = runCatching {
+                Files.createSymbolicLink(link.toPath(), real.toPath())
+            }.isSuccess
+            if (!linked) return
+            val entry = FileEntry(real, true, 0, 0, null)
+            assertTrue(
+                FileRepository.transfer(listOf(entry), link, move = false)
+                    .isFailure
+            )
+            assertFalse(File(real, "real").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun copySpecialFileIsRejected() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val fifo = File(root, "pipe")
+            val made = runCatching {
+                ProcessBuilder("mkfifo", fifo.absolutePath)
+                    .start().waitFor() == 0
+            }.getOrDefault(false)
+            if (!made) return
+            val dest = File(root, "dst").apply { mkdirs() }
+            val entry = FileEntry(fifo, false, 0, 0, null)
+            assertTrue(
+                FileRepository.transfer(listOf(entry), dest, move = false)
+                    .isFailure
+            )
+            assertFalse(File(dest, "pipe").exists())
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     @Test
