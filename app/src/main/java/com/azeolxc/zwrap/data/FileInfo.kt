@@ -53,17 +53,15 @@ fun detailedInfo(context: Context, entry: FileEntry): List<InfoRow> {
         while (stack.isNotEmpty()) {
             val dir = stack.removeLast()
             dir.listFiles()?.forEach { child ->
-                val isLink = runCatching {
-                    android.system.OsConstants.S_ISLNK(
-                        android.system.Os.lstat(child.absolutePath).st_mode
-                    )
-                }.getOrDefault(false)
+                val stat = runCatching {
+                    android.system.Os.lstat(child.absolutePath)
+                }.getOrNull() ?: return@forEach
                 when {
-                    isLink -> Unit
-                    child.isDirectory -> stack.addLast(child)
-                    child.isFile -> {
+                    android.system.OsConstants.S_ISDIR(stat.st_mode) ->
+                        stack.addLast(child)
+                    android.system.OsConstants.S_ISREG(stat.st_mode) -> {
                         count++
-                        size += child.length()
+                        size += stat.st_size
                     }
                 }
             }
