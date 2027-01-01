@@ -153,6 +153,49 @@ class ArchiveTest {
             assertTrue(
                 archiveOverwriteEntry(volumeClash, root, first) != null
             )
+            val caseClash =
+                listOf(ArchiveEntryInfo("BACKUP.ZIP", 1, false, ""))
+            assertTrue(
+                archiveOverwriteEntry(caseClash, root, archive) != null
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun symbolicAndHardLinkFieldsAreParsed() {
+        val output = "Path = a\nSize = 0\nSymbolic Link = /etc\n\n" +
+            "Path = b\nSize = 3\nHard Link = ../outside\n"
+        val entries = parseArchiveListing(output)
+        assertEquals("/etc", entries[0].link)
+        assertEquals("../outside", entries[1].link)
+        assertTrue(validateExtraction(entries).isFailure)
+    }
+
+    @Test
+    fun duplicateListingFieldMarksEntryInvalid() {
+        val output = "Path = a\nModified = x/../../evil\n" +
+            "Size = 5\nModified = 2026-01-01 00:00:00\n"
+        val entries = parseArchiveListing(output)
+        assertEquals(1, entries.size)
+        assertTrue(entries[0].size < 0)
+        assertTrue(validateExtraction(entries).isFailure)
+    }
+
+    @Test
+    fun failedCreateCleanupKeepsUnrelatedVolumes() {
+        val root = java.nio.file.Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val output = File(root, "backup.7z").apply { writeText("x") }
+            val oldVolume = File(root, "backup.7z.002").apply { writeText("y") }
+            ArchiveEngine.removePartialOutput(output, splitRequested = false)
+            assertFalse(output.exists())
+            assertTrue(oldVolume.exists())
+            output.writeText("x")
+            ArchiveEngine.removePartialOutput(output, splitRequested = true)
+            assertFalse(output.exists())
+            assertFalse(oldVolume.exists())
         } finally {
             root.deleteRecursively()
         }
