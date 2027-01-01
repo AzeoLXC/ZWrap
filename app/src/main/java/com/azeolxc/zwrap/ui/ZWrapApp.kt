@@ -430,6 +430,7 @@ fun ZWrapApp(
         scope.launch {
             val result = withContext(Dispatchers.IO) { block() }
             loadEntries()
+            refreshVolumes()
             result.onSuccess {
                 launch { snackbar.showSnackbar(successMessage) }
             }.onFailure { error ->
@@ -515,6 +516,7 @@ fun ZWrapApp(
         if (rootEnabled) {
             rootEnabled = false
             prefs.rootEnabled = false
+            scope.launch { loadEntries() }
         } else {
             scope.launch {
                 val granted = withContext(Dispatchers.IO) {
@@ -1468,6 +1470,7 @@ fun ZWrapApp(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             if (selectedEntries.size == 1 &&
+                                !selectedEntries.first().isDirectory &&
                                 isArchive(selectedEntries.first().file)
                             ) {
                                 SelectionAction(EyeVector, "View") {
@@ -1485,6 +1488,7 @@ fun ZWrapApp(
                             SelectionAction(ArchiveVector, "Compress") {
                                 dialogText = if (selectedEntries.size == 1) {
                                     selectedEntries.first().name.substringBeforeLast('.')
+                                        .ifEmpty { selectedEntries.first().name }
                                 } else {
                                     "archive"
                                 }
@@ -1494,7 +1498,18 @@ fun ZWrapApp(
                                 openDialog("create-archive")
                             }
                             SelectionAction(ShareVector, "Share") {
-                                shareFiles(selectedEntries.map { it.file })
+                                val files = selectedEntries
+                                    .filter { !it.isDirectory }
+                                    .map { it.file }
+                                if (files.isEmpty()) {
+                                    scope.launch {
+                                        snackbar.showSnackbar(
+                                            "Folders cannot be shared"
+                                        )
+                                    }
+                                } else {
+                                    shareFiles(files)
+                                }
                             }
                             SelectionAction(CopyVector, "Copy") {
                                 clipboard = ClipboardState(selectedEntries, move = false)
@@ -1547,6 +1562,7 @@ fun ZWrapApp(
                                                 )
                                             }
                                             loadEntries()
+                                            refreshVolumes()
                                             if (result.isSuccess &&
                                                 clipboard === clip
                                             ) {
@@ -2088,6 +2104,7 @@ fun ZWrapApp(
                     item(DocumentVector, "Compress to *.zip") {
                         selection = setOf(entry.file.absolutePath)
                         dialogText = entry.name.substringBeforeLast('.')
+                            .ifEmpty { entry.name }
                         createFormat = "zip"
                         createPassword = ""
                         createSplit = ""
@@ -2097,6 +2114,7 @@ fun ZWrapApp(
                     item(ArchiveVector, "Compress to *.7z") {
                         selection = setOf(entry.file.absolutePath)
                         dialogText = entry.name.substringBeforeLast('.')
+                            .ifEmpty { entry.name }
                         createFormat = "7z"
                         createPassword = ""
                         createSplit = ""
@@ -2106,6 +2124,7 @@ fun ZWrapApp(
                     item(SortVector, "Compress...") {
                         selection = setOf(entry.file.absolutePath)
                         dialogText = entry.name.substringBeforeLast('.')
+                            .ifEmpty { entry.name }
                         createPassword = ""
                         createSplit = ""
                         createDeleteSources = false
@@ -2660,6 +2679,7 @@ fun ZWrapApp(
                                         busy = null
                                     }
                                     loadEntries()
+                                    refreshVolumes()
                                     launch {
                                         snackbar.showSnackbar(
                                             if (result.isSuccess) {
@@ -2682,6 +2702,7 @@ fun ZWrapApp(
                                 val destination = File(
                                     currentDir,
                                     entry.name.substringBeforeLast('.')
+                                        .ifEmpty { entry.name }
                                 )
                                 scope.launch {
                                     val result = try {
@@ -2696,6 +2717,7 @@ fun ZWrapApp(
                                         busy = null
                                     }
                                     loadEntries()
+                                    refreshVolumes()
                                     launch {
                                         snackbar.showSnackbar(
                                             if (result.isSuccess) {
@@ -2815,8 +2837,10 @@ fun ZWrapApp(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Switch(
-                                    checked = createEncryptHeaders,
-                                    onCheckedChange = { createEncryptHeaders = it }
+                                    checked = createEncryptHeaders &&
+                                        createPassword.isNotEmpty(),
+                                    onCheckedChange = { createEncryptHeaders = it },
+                                    enabled = createPassword.isNotEmpty()
                                 )
                             }
                         }
@@ -2827,6 +2851,13 @@ fun ZWrapApp(
                                 createSplit = it.filter { c -> c.isDigit() }
                             },
                             label = { Text("Split volume MB (optional)") },
+                            supportingText = if (createSplit.isNotEmpty() &&
+                                (createSplit.toIntOrNull() ?: 0) <= 0
+                            ) {
+                                { Text("Enter a whole number of MB") }
+                            } else {
+                                null
+                            },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -2899,6 +2930,7 @@ fun ZWrapApp(
                                     busy = null
                                 }
                                 loadEntries()
+                                refreshVolumes()
                                 launch {
                                     snackbar.showSnackbar(
                                         if (result.isSuccess) {
@@ -2914,6 +2946,8 @@ fun ZWrapApp(
                             }
                         },
                         enabled = dialogText.isNotBlank() &&
+                            (createSplit.isEmpty() ||
+                                (createSplit.toIntOrNull() ?: 0) > 0) &&
                             !dialogText.contains('/') &&
                             !dialogText.contains('\\') &&
                             (selectedEntries.isNotEmpty() ||
