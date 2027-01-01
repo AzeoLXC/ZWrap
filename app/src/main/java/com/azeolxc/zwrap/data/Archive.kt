@@ -33,13 +33,28 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
     var folder = false
     var modified = ""
     var link = ""
+    var invalid = false
+    val seenFields = mutableSetOf<String>()
 
     fun flush() {
         val p = path
         if (p != null) {
-            entries += ArchiveEntryInfo(p, size, folder, modified, link)
+            entries += ArchiveEntryInfo(
+                p, if (invalid) -1L else size, folder, modified, link
+            )
         }
         path = null; size = 0L; folder = false; modified = ""; link = ""
+        invalid = false
+        seenFields.clear()
+    }
+
+    fun field(name: String): Boolean {
+        if (path == null) return false
+        if (!seenFields.add(name)) {
+            invalid = true
+            return false
+        }
+        return true
     }
 
     for (rawLine in output.lineSequence()) {
@@ -50,20 +65,32 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
                 flush()
                 path = line.removePrefix("Path = ").trim()
             }
-            line.startsWith("Size = ") ->
+            line.startsWith("Size = ") -> if (field("Size")) {
                 size = line.removePrefix("Size = ").trim().toLongOrNull() ?: 0L
-            line.startsWith("Folder = ") ->
+            }
+            line.startsWith("Folder = ") -> if (field("Folder")) {
                 folder = line.removePrefix("Folder = ").trim() == "+"
-            line.startsWith("Directory = ") ->
+            }
+            line.startsWith("Directory = ") -> if (field("Directory")) {
                 folder = line.removePrefix("Directory = ").trim() == "+"
-            line.startsWith("Attributes = ") ->
+            }
+            line.startsWith("Attributes = ") -> if (field("Attributes")) {
                 if (line.removePrefix("Attributes = ").trim().startsWith("D")) {
                     folder = true
                 }
-            line.startsWith("Modified = ") ->
+            }
+            line.startsWith("Modified = ") -> if (field("Modified")) {
                 modified = line.removePrefix("Modified = ").trim()
-            line.startsWith("Link = ") ->
+            }
+            line.startsWith("Symbolic Link = ") -> if (field("Link")) {
+                link = line.removePrefix("Symbolic Link = ").trim()
+            }
+            line.startsWith("Hard Link = ") -> if (field("Link")) {
+                link = line.removePrefix("Hard Link = ").trim()
+            }
+            line.startsWith("Link = ") -> if (field("Link")) {
                 link = line.removePrefix("Link = ").trim()
+            }
         }
     }
     flush()
@@ -128,7 +155,7 @@ fun archiveOverwriteEntry(
     destination: File,
     archive: File
 ): ArchiveEntryInfo? {
-    val protected = mutableSetOf(canonicalPath(archive))
+    val protected = mutableSetOf(canonicalPath(archive).lowercase())
     val parent = archive.parentFile
     if (parent != null && archive.name.endsWith(".001")) {
         val base = archive.name.dropLast(4)
@@ -137,13 +164,13 @@ fun archiveOverwriteEntry(
             if (sibling.name.startsWith("$base.") &&
                 suffix.isNotEmpty() && suffix.all { it.isDigit() }
             ) {
-                protected += canonicalPath(sibling)
+                protected += canonicalPath(sibling).lowercase()
             }
         }
     }
     return entries.firstOrNull { entry ->
         val target = File(destination, entry.path.replace('\\', '/'))
-        canonicalPath(target) in protected
+        canonicalPath(target).lowercase() in protected
     }
 }
 
@@ -310,7 +337,9 @@ object ArchiveEngine {
             }
             return Result.success(firstVolume(output, splitMegabytes))
         }
-        removePartialOutput(output)
+        removePartialOutput(
+            output, splitMegabytes != null && splitMegabytes > 0
+        )
         return Result.failure(
             IllegalStateException(
                 result.output.lineSequence().lastOrNull { it.isNotBlank() }
@@ -409,7 +438,9 @@ object ArchiveEngine {
                 outputWasWritten(finalOutput))
         if (!written) {
             tarFile.delete()
-            removePartialOutput(finalOutput)
+            removePartialOutput(
+                finalOutput, splitMegabytes != null && splitMegabytes > 0
+            )
             return Result.failure(
                 IllegalStateException(
                     result.output.lineSequence().lastOrNull { it.isNotBlank() }
@@ -438,13 +469,15 @@ object ArchiveEngine {
     private fun outputWasWritten(output: File): Boolean =
         output.exists() || File(output.absolutePath + ".001").exists()
 
-    private fun removePartialOutput(output: File) {
+    internal fun removePartialOutput(output: File, splitRequested: Boolean) {
         output.delete()
+        if (!splitRequested) return
         val parent = output.parentFile ?: return
         val prefix = output.name + "."
         parent.listFiles()?.forEach { file ->
+            val suffix = file.name.removePrefix(prefix)
             if (file.name.startsWith(prefix) &&
-                file.name.removePrefix(prefix).all { it.isDigit() }
+                suffix.isNotEmpty() && suffix.all { it.isDigit() }
             ) {
                 file.delete()
             }
