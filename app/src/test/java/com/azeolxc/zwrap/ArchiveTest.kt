@@ -3,6 +3,7 @@ package com.azeolxc.zwrap
 import com.azeolxc.zwrap.data.ArchiveEngine
 import com.azeolxc.zwrap.data.ArchiveEntryInfo
 import com.azeolxc.zwrap.data.archiveOverwriteEntry
+import com.azeolxc.zwrap.data.extractionEscapeEntry
 import com.azeolxc.zwrap.data.isArchive
 import com.azeolxc.zwrap.data.parseArchiveListing
 import com.azeolxc.zwrap.data.validateExtraction
@@ -196,6 +197,66 @@ class ArchiveTest {
             ArchiveEngine.removePartialOutput(output, splitRequested = true)
             assertFalse(output.exists())
             assertFalse(oldVolume.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun overflowingEntrySizeMarksEntryInvalid() {
+        val output = "Path = a\nSize = 99999999999999999999\n"
+        val entries = parseArchiveListing(output)
+        assertEquals(1, entries.size)
+        assertTrue(entries[0].size < 0)
+        assertTrue(validateExtraction(entries).isFailure)
+    }
+
+    @Test
+    fun extractionThroughExistingSymlinkIsDetected() {
+        val root = java.nio.file.Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val destination = File(root, "dest").apply { mkdirs() }
+            val outside = File(root, "outside").apply { mkdirs() }
+            val inside = File(destination, "real").apply { mkdirs() }
+            java.nio.file.Files.createSymbolicLink(
+                File(destination, "escape").toPath(), outside.toPath()
+            )
+            java.nio.file.Files.createSymbolicLink(
+                File(destination, "alias").toPath(), inside.toPath()
+            )
+            val escaping = listOf(
+                ArchiveEntryInfo("escape/evil.txt", 1, false, "")
+            )
+            assertTrue(
+                extractionEscapeEntry(escaping, destination, false) != null
+            )
+            val nested = listOf(
+                ArchiveEntryInfo("escape/deep/evil.txt", 1, false, "")
+            )
+            assertTrue(
+                extractionEscapeEntry(nested, destination, false) != null
+            )
+            val contained = listOf(
+                ArchiveEntryInfo("alias/ok.txt", 1, false, ""),
+                ArchiveEntryInfo("plain/ok.txt", 1, false, ""),
+                ArchiveEntryInfo(".", 0, true, "")
+            )
+            assertTrue(
+                extractionEscapeEntry(contained, destination, false) == null
+            )
+            val victim = File(outside, "victim.txt").apply { writeText("x") }
+            java.nio.file.Files.createSymbolicLink(
+                File(destination, "target.txt").toPath(), victim.toPath()
+            )
+            val overwrite = listOf(
+                ArchiveEntryInfo("target.txt", 1, false, "")
+            )
+            assertTrue(
+                extractionEscapeEntry(overwrite, destination, true) != null
+            )
+            assertTrue(
+                extractionEscapeEntry(overwrite, destination, false) == null
+            )
         } finally {
             root.deleteRecursively()
         }
