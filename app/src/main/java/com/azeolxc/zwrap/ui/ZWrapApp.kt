@@ -188,6 +188,7 @@ fun ZWrapApp(
     var refreshing by remember { mutableStateOf(false) }
     var selection by remember { mutableStateOf<Set<String>>(emptySet()) }
     var clipboard by remember { mutableStateOf<ClipboardState?>(null) }
+    var transferring by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf(prefs.sortMode) }
     var sortDescending by remember { mutableStateOf(prefs.sortDescending) }
     var viewMode by remember { mutableStateOf(prefs.viewMode) }
@@ -304,6 +305,10 @@ fun ZWrapApp(
         }
         if (generation == loadGeneration.get()) {
             entries = loadedEntries
+            val loadedPaths = loadedEntries.mapTo(HashSet()) {
+                it.file.absolutePath
+            }
+            selection = selection.filterTo(HashSet()) { it in loadedPaths }
             loading = false
         }
     }
@@ -1443,6 +1448,7 @@ fun ZWrapApp(
                                 SelectionAction(ExtractVector, "Extract") {
                                     dialogEntry = selectedEntries.first()
                                     extractPassword = ""
+                                    extractOverwrite = ArchiveEngine.Overwrite.SKIP
                                     dialog = "extract"
                                 }
                             }
@@ -1496,29 +1502,40 @@ fun ZWrapApp(
                                     if (clipboard!!.move) "move" else "copy",
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(onClick = {
-                                val clip = clipboard!!
-                                val destination = currentDir
-                                scope.launch {
-                                    val result = withContext(Dispatchers.IO) {
-                                        FileRepository.transfer(
-                                            clip.entries, destination, clip.move
-                                        )
-                                    }
-                                    loadEntries()
-                                    if (result.isSuccess) clipboard = null
-                                    launch {
-                                        snackbar.showSnackbar(
-                                            if (result.isSuccess) {
-                                                if (clip.move) "Moved" else "Copied"
-                                            } else {
-                                                result.exceptionOrNull()?.message
-                                                    ?: "Operation failed"
+                            TextButton(
+                                enabled = !transferring,
+                                onClick = {
+                                    if (transferring) return@TextButton
+                                    val clip = clipboard!!
+                                    val destination = currentDir
+                                    transferring = true
+                                    scope.launch {
+                                        val result = try {
+                                            withContext(Dispatchers.IO) {
+                                                FileRepository.transfer(
+                                                    clip.entries, destination, clip.move
+                                                )
                                             }
-                                        )
+                                        } finally {
+                                            transferring = false
+                                        }
+                                        loadEntries()
+                                        if (result.isSuccess && clipboard === clip) {
+                                            clipboard = null
+                                        }
+                                        launch {
+                                            snackbar.showSnackbar(
+                                                if (result.isSuccess) {
+                                                    if (clip.move) "Moved" else "Copied"
+                                                } else {
+                                                    result.exceptionOrNull()?.message
+                                                        ?: "Operation failed"
+                                                }
+                                            )
+                                        }
                                     }
                                 }
-                            }) { Text("Paste here") }
+                            ) { Text("Paste here") }
                             TextButton(onClick = { clipboard = null }) { Text("Cancel") }
                         }
                     }
@@ -1671,6 +1688,7 @@ fun ZWrapApp(
                                         archiveFile!!.lastModified(), null
                                     )
                                     extractPassword = archivePassword
+                                    extractOverwrite = ArchiveEngine.Overwrite.SKIP
                                     dialog = "extract"
                                 }) { Text("Extract") }
                                 TextButton(onClick = {
@@ -2005,6 +2023,7 @@ fun ZWrapApp(
                             item(ExtractVector, "Extract here") {
                                 dialogEntry = entry
                                 extractPassword = ""
+                                extractOverwrite = ArchiveEngine.Overwrite.SKIP
                                 dialog = "extract"
                             }
                             item(ShieldVector, "Test") {
@@ -2792,10 +2811,12 @@ fun ZWrapApp(
                     Button(
                         shape = CircleShape,
                         onClick = {
-                            val sources = if (selectedEntries.isNotEmpty()) {
-                                selectedEntries.map { it.file }
-                            } else {
-                                entries.map { it.file }
+                            val sources = when {
+                                selectedEntries.isNotEmpty() ->
+                                    selectedEntries.map { it.file }
+                                selection.isEmpty() ->
+                                    entries.map { it.file }
+                                else -> emptyList()
                             }
                             val extension = when (createFormat) {
                                 "gzip" -> "gz"
@@ -2856,7 +2877,7 @@ fun ZWrapApp(
                             !dialogText.contains('/') &&
                             !dialogText.contains('\\') &&
                             (selectedEntries.isNotEmpty() ||
-                                entries.isNotEmpty())
+                                (selection.isEmpty() && entries.isNotEmpty()))
                     ) { Text("Create") }
                 },
                 dismissButton = {
