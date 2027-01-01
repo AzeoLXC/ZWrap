@@ -150,6 +150,8 @@ import com.azeolxc.zwrap.data.sortEntries
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -291,43 +293,59 @@ fun ZWrapApp(
         val descending = sortDescending
         val hidden = showHidden
         val root = rootEnabled
-        val loadedEntries = withContext(Dispatchers.IO) {
+        val job = currentCoroutineContext()[Job]
+        fun matchesFilter(file: File, isDirectory: Boolean): Boolean {
+            val ext = if (isDirectory) {
+                ""
+            } else {
+                file.extension.uppercase(java.util.Locale.ROOT)
+            }
+            return when (filter) {
+                "Folder" -> isDirectory
+                "APK" -> ext == "APK"
+                "Archive" -> !isDirectory && isArchive(file)
+                "Audio" -> ext in AUDIO_EXTENSIONS
+                "Document" -> ext in DOCUMENT_EXTENSIONS
+                "Image" -> ext in IMAGE_EXTENSIONS
+                "Video" -> ext in VIDEO_EXTENSIONS
+                else -> true
+            }
+        }
+        val (loadedEntries, loadedPaths) = withContext(Dispatchers.IO) {
             val loaded = if (query.isNullOrBlank()) {
                 val normal = FileRepository.list(dir, hidden)
-                if (normal.isEmpty() && root &&
+                val base = if (normal.isEmpty() && root &&
                     !dir.absolutePath.startsWith("/storage")
                 ) {
                     FileRepository.listRoot(dir, hidden)
                 } else {
                     normal
                 }
+                base.filter { matchesFilter(it.file, it.isDirectory) }
             } else {
-                FileRepository.search(dir, query, hidden)
+                FileRepository.search(
+                    dir, query, hidden,
+                    filter = { file, isDirectory ->
+                        matchesFilter(file, isDirectory)
+                    },
+                    isCancelled = { job?.isActive == false }
+                )
             }
-            val filtered = when (filter) {
-                "Folder" -> loaded.filter { it.isDirectory }
-                "APK" -> loaded.filter { it.extension == "APK" }
-                "Archive" -> loaded.filter { !it.isDirectory && isArchive(it.file) }
-                "Audio" -> loaded.filter { it.extension in AUDIO_EXTENSIONS }
-                "Document" -> loaded.filter { it.extension in DOCUMENT_EXTENSIONS }
-                "Image" -> loaded.filter { it.extension in IMAGE_EXTENSIONS }
-                "Video" -> loaded.filter { it.extension in VIDEO_EXTENSIONS }
-                else -> loaded
-            }
-            sortEntries(filtered, mode, descending)
+            val sorted = sortEntries(loaded, mode, descending)
+            sorted to sorted.mapTo(HashSet()) { it.file.absolutePath }
         }
         if (generation == loadGeneration.get()) {
             entries = loadedEntries
-            val loadedPaths = loadedEntries.mapTo(HashSet()) {
-                it.file.absolutePath
-            }
             selection = selection.filterTo(HashSet()) { it in loadedPaths }
             loading = false
         }
     }
 
-    LaunchedEffect(currentDir, sortMode, sortDescending, showHidden, searchQuery, searchFilter) {
+    LaunchedEffect(currentDir, searchQuery) {
         selection = emptySet()
+    }
+
+    LaunchedEffect(currentDir, sortMode, sortDescending, showHidden, searchQuery, searchFilter) {
         prefs.lastPath = currentDir.absolutePath
         if (!searchQuery.isNullOrBlank()) {
             kotlinx.coroutines.delay(250)
