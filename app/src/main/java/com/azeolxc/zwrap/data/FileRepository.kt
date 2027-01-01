@@ -1,6 +1,8 @@
 package com.azeolxc.zwrap.data
 
 import java.io.File
+import java.util.Locale
+import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 
@@ -13,20 +15,39 @@ object FileRepository {
         OsConstants.S_ISLNK(Os.lstat(file.absolutePath).st_mode)
     }.getOrDefault(false)
 
-    fun existsOrSymlink(file: File): Boolean = file.exists() || isSymlink(file)
+    fun existsOrSymlink(file: File): Boolean = try {
+        Os.lstat(file.absolutePath)
+        true
+    } catch (error: ErrnoException) {
+        false
+    } catch (error: Throwable) {
+        file.exists() || isSymlink(file)
+    }
 
     fun withoutDescendants(files: List<File>): List<File> {
-        val kept = mutableListOf<File>()
-        for (file in files.sortedBy { it.absolutePath.length }) {
-            val path = file.absolutePath
-            val covered = kept.any { ancestor ->
-                val ancestorPath = ancestor.absolutePath
-                path == ancestorPath ||
-                    path.startsWith(ancestorPath.trimEnd('/') + "/")
+        val keptPaths = mutableSetOf<String>()
+        val ancestors = ArrayDeque<String>()
+        for (path in files.map { it.absolutePath }.sorted()) {
+            while (ancestors.isNotEmpty()) {
+                val ancestor = ancestors.last()
+                if (path == ancestor ||
+                    path.startsWith(ancestor.trimEnd('/') + "/")
+                ) {
+                    break
+                }
+                ancestors.removeLast()
             }
-            if (!covered) kept += file
+            if (ancestors.isEmpty()) {
+                keptPaths += path
+                ancestors.addLast(path)
+            }
         }
-        return kept
+        val emitted = mutableSetOf<String>()
+        return files
+            .sortedBy { it.absolutePath.length }
+            .filter {
+                it.absolutePath in keptPaths && emitted.add(it.absolutePath)
+            }
     }
 
     private fun visibleChildCount(directory: File, showHidden: Boolean): Int? =
@@ -64,15 +85,16 @@ object FileRepository {
         val output = process.inputStream.bufferedReader().readText()
         process.waitFor()
         return output.lineSequence()
-            .mapNotNull { parseRootStatLine(it) }
+            .mapNotNull { parseRootStatLine(directory, it) }
             .toList()
     }
 
-    fun parseRootStatLine(line: String): FileEntry? {
+    fun parseRootStatLine(directory: File, line: String): FileEntry? {
         val parts = line.split("|", limit = 4)
         if (parts.size < 4) return null
         val (type, size, modified, path) = parts
         if (path.isBlank()) return null
+        if (File(path).parent != directory.absolutePath) return null
         val name = path.trimEnd('/').substringAfterLast('/')
         if (name == "." || name == "..") return null
         val isDirectory = type.contains("directory")
@@ -160,7 +182,14 @@ object FileRepository {
     }
 
     fun deleteTree(file: File): Boolean {
-        if (!isSymlink(file) && file.isDirectory) {
+        val directory = try {
+            OsConstants.S_ISDIR(Os.lstat(file.absolutePath).st_mode)
+        } catch (error: ErrnoException) {
+            return file.delete()
+        } catch (error: Throwable) {
+            !isSymlink(file) && file.isDirectory
+        }
+        if (directory) {
             val children = file.listFiles() ?: return false
             var ok = true
             for (child in children) {
@@ -196,7 +225,7 @@ object FileRepository {
         val targets = mutableSetOf<String>()
         for (entry in batch) {
             val target = File(destination, entry.name)
-            check(targets.add(target.absolutePath)) {
+            check(targets.add(target.absolutePath.lowercase(Locale.ROOT))) {
                 "Duplicate name: ${entry.name}"
             }
             check(!existsOrSymlink(target)) { "Already exists: ${entry.name}" }
@@ -231,10 +260,28 @@ object FileRepository {
     }
 
     private fun copyRecursively(source: File, target: File, buffer: ByteArray) {
-        check(!isSymlink(source)) {
-            "Symbolic links are not copied: ${source.name}"
+        val mode = try {
+            Os.lstat(source.absolutePath).st_mode
+        } catch (error: ErrnoException) {
+            throw IllegalStateException("Could not read: ${source.name}")
+        } catch (error: Throwable) {
+            null
         }
-        if (source.isDirectory) {
+        if (mode != null) {
+            check(!OsConstants.S_ISLNK(mode)) {
+                "Symbolic links are not copied: ${source.name}"
+            }
+        } else {
+            check(!isSymlink(source)) {
+                "Symbolic links are not copied: ${source.name}"
+            }
+        }
+        val directory = if (mode != null) {
+            OsConstants.S_ISDIR(mode)
+        } else {
+            source.isDirectory
+        }
+        if (directory) {
             check(target.mkdirs() || target.isDirectory) { "Could not create ${target.name}" }
             val children = source.listFiles()
             check(children != null) { "Could not read folder: ${source.name}" }
@@ -242,7 +289,12 @@ object FileRepository {
                 copyRecursively(child, File(target, child.name), buffer)
             }
         } else {
-            check(source.isFile) { "Not a regular file: ${source.name}" }
+            val regular = if (mode != null) {
+                OsConstants.S_ISREG(mode)
+            } else {
+                source.isFile
+            }
+            check(regular) { "Not a regular file: ${source.name}" }
             source.inputStream().use { input ->
                 target.outputStream().use { output ->
                     while (true) {
@@ -254,24 +306,5 @@ object FileRepository {
             }
             target.setLastModified(source.lastModified())
         }
-    }
-
-    fun folderSize(file: File): Long {
-        if (!file.isDirectory) return file.length()
-        var total = 0L
-        val stack = ArrayDeque<File>()
-        stack.add(file)
-        while (stack.isNotEmpty()) {
-            val current = stack.removeLast()
-            current.listFiles()?.forEach { child ->
-                val directory = child.isDirectory
-                if (directory && !isSymlink(child)) {
-                    stack.add(child)
-                } else if (!directory) {
-                    total += child.length()
-                }
-            }
-        }
-        return total
     }
 }
