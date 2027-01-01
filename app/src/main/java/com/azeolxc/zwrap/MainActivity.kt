@@ -29,8 +29,6 @@ class MainActivity : ComponentActivity() {
             }
             val darkTheme = darkThemeOverride ?: systemDark
             SideEffect {
-                // Status bar icons must follow the in-app theme, not
-                // only the system theme enableEdgeToEdge saw at start.
                 enableEdgeToEdge(
                     statusBarStyle = if (darkTheme) {
                         SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -62,10 +60,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // Many OEMs keep apps at 60 Hz unless the window asks for the
-    // panel's fastest mode. Vote for the highest refresh rate the
-    // display offers at its current resolution; the system still
-    // decides, and 60 Hz panels simply stay at 60.
     private fun requestHighestRefreshRate() {
         val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             display

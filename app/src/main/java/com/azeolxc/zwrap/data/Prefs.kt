@@ -29,7 +29,6 @@ class Prefs(context: Context) {
         get() = prefs.getString(KEY_LAST_PATH, null)
         set(value) = prefs.edit().putString(KEY_LAST_PATH, value).apply()
 
-    // Null follows the system theme until the user picks one.
     var darkTheme: Boolean?
         get() = if (prefs.contains(KEY_DARK_THEME)) {
             prefs.getBoolean(KEY_DARK_THEME, true)

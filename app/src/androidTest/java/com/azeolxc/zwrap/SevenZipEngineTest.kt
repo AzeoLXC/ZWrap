@@ -10,10 +10,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Fase 0.5 gate: the native engine must create, list, and extract a
- * password-protected 7z archive with encrypted headers through JNI.
- */
 @RunWith(AndroidJUnit4::class)
 class SevenZipEngineTest {
 
@@ -39,7 +35,6 @@ class SevenZipEngineTest {
         assertTrue(created.output, created.isSuccess)
         assertTrue(archive.isFile)
 
-        // Header encryption hides even the file names without the password.
         val listedWithWrongPassword =
             SevenZip.run(listOf("l", "-pwrong-password", archive.absolutePath))
         assertFalse(listedWithWrongPassword.isSuccess)
@@ -54,8 +49,6 @@ class SevenZipEngineTest {
             listOf("x", "-p$password", "-y", "-o${outDir.absolutePath}", archive.absolutePath)
         )
         assertTrue(extracted.output, extracted.isSuccess)
-        // The archive stores the source path, so extraction recreates
-        // it under the output directory.
         val extractedFile = outDir.walkTopDown()
             .firstOrNull { it.isFile && it.name == "hello.txt" }
         assertTrue("extracted hello.txt not found under $outDir", extractedFile != null)

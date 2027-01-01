@@ -30,8 +30,6 @@ private val LightColors = lightColorScheme(
     outlineVariant = Color(0xFFD4D7E2)
 )
 
-// Surfaces step gently from the main background so popups,
-// menus, sheets, and the drawer share one navy family.
 private val DarkColors = darkColorScheme(
     primary = Color(0xFF8C85F2),
     onPrimary = Color.White,

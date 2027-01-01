@@ -1,10 +1,3 @@
-// JNI bridge to the 7-Zip console engine (the Alone2/7zz bundle).
-//
-// The engine entry point Main2() parses the same command line as the
-// 7zz program and writes its report to stdout/stderr. This bridge
-// captures both streams through a pipe so callers get the full report
-// and the exit code back, instead of losing it to logcat.
-
 #include <jni.h>
 
 #include <cstdio>
@@ -34,9 +27,6 @@ CapturedRun RunEngine(const std::vector<std::string> &arguments) {
 
     fflush(stdout);
     fflush(stderr);
-    // The console engine prompts on stdin for missing passwords and
-    // overwrite answers. Point stdin at /dev/null so a missing answer
-    // fails fast instead of hanging the calling thread forever.
     const int savedStdin = dup(STDIN_FILENO);
     const int savedStdout = dup(STDOUT_FILENO);
     const int savedStderr = dup(STDERR_FILENO);
@@ -99,11 +89,11 @@ CapturedRun RunEngine(const std::vector<std::string> &arguments) {
     return {exitCode, output};
 }
 
-}  // namespace
+}
 
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_azeolxc_zwrap_engine_SevenZip_nativeRun(
-    JNIEnv *env, jobject /*thiz*/, jobjectArray args) {
+    JNIEnv *env, jobject, jobjectArray args) {
     const jsize count = env->GetArrayLength(args);
     std::vector<std::string> arguments;
     arguments.reserve(static_cast<size_t>(count));
@@ -128,13 +118,11 @@ Java_com_azeolxc_zwrap_engine_SevenZip_nativeRun(
     return result;
 }
 
-// zstd compression: upstream 7-Zip bundles only the decoder, so this
-// streams one file through the official zstd library instead.
 #include <zstd.h>
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_azeolxc_zwrap_engine_SevenZip_nativeCompressZstd(
-    JNIEnv *env, jobject /*thiz*/, jstring inputPath, jstring outputPath,
+    JNIEnv *env, jobject, jstring inputPath, jstring outputPath,
     jint level) {
     const char *inputUtf = env->GetStringUTFChars(inputPath, nullptr);
     const char *outputUtf = env->GetStringUTFChars(outputPath, nullptr);

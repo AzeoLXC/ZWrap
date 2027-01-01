@@ -6,7 +6,6 @@ import android.os.Environment
 import android.os.storage.StorageManager
 import java.io.File
 
-// Compiled once; listStorageVolumes runs on every mount change.
 private val VOLUME_UUID = Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")
 
 data class StorageVolumeInfo(
@@ -18,21 +17,9 @@ data class StorageVolumeInfo(
     val totalBytes: Long
 )
 
-/**
- * Lists every mounted storage volume independently.
- *
- * Each volume keeps its own entry keyed by its root path. Volumes are
- * never merged by type or label, so an SD card and a USB OTG drive
- * mounted at the same time both stay visible instead of one replacing
- * the other in the list.
- */
 fun dedupeVolumes(volumes: List<StorageVolumeInfo>): List<StorageVolumeInfo> {
     val seen = mutableSetOf<String>()
     return volumes.filter { volume ->
-        // The same removable volume can surface under both
-        // /storage/<uuid> and /mnt/media_rw/<uuid>; key removable
-        // volumes by their uuid segment so they list once, while
-        // different uuids (SD card vs USB drive) always both list.
         val trimmed = volume.path.trimEnd('/')
         val key = if (volume.isRemovable) {
             "removable:" + trimmed.substringAfterLast('/')
@@ -56,10 +43,6 @@ fun listStorageVolumes(context: Context): List<StorageVolumeInfo> {
         isPrimary = true
     )
 
-    // Every app-specific external dir sits under a volume root:
-    // <root>/Android/data/<package>/files. Walking up from each one
-    // finds SD cards and USB OTG drives alike, including volumes the
-    // StorageManager list alone does not expose a path for.
     val roots = linkedSetOf<String>()
     context.getExternalFilesDirs(null).forEach { dir ->
         if (dir != null) {
