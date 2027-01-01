@@ -1488,7 +1488,8 @@ fun ZWrapApp(
                             SelectionAction(ArchiveVector, "Compress") {
                                 dialogText = if (selectedEntries.size == 1) {
                                     selectedEntries.first().name.substringBeforeLast('.')
-                                        .ifEmpty { selectedEntries.first().name }
+                                        .takeIf { it.any { c -> c != '.' } }
+                                        ?: selectedEntries.first().name
                                 } else {
                                     "archive"
                                 }
@@ -2104,7 +2105,7 @@ fun ZWrapApp(
                     item(DocumentVector, "Compress to *.zip") {
                         selection = setOf(entry.file.absolutePath)
                         dialogText = entry.name.substringBeforeLast('.')
-                            .ifEmpty { entry.name }
+                            .takeIf { it.any { c -> c != '.' } } ?: entry.name
                         createFormat = "zip"
                         createPassword = ""
                         createSplit = ""
@@ -2114,7 +2115,7 @@ fun ZWrapApp(
                     item(ArchiveVector, "Compress to *.7z") {
                         selection = setOf(entry.file.absolutePath)
                         dialogText = entry.name.substringBeforeLast('.')
-                            .ifEmpty { entry.name }
+                            .takeIf { it.any { c -> c != '.' } } ?: entry.name
                         createFormat = "7z"
                         createPassword = ""
                         createSplit = ""
@@ -2124,7 +2125,7 @@ fun ZWrapApp(
                     item(SortVector, "Compress...") {
                         selection = setOf(entry.file.absolutePath)
                         dialogText = entry.name.substringBeforeLast('.')
-                            .ifEmpty { entry.name }
+                            .takeIf { it.any { c -> c != '.' } } ?: entry.name
                         createPassword = ""
                         createSplit = ""
                         createDeleteSources = false
@@ -2702,7 +2703,7 @@ fun ZWrapApp(
                                 val destination = File(
                                     currentDir,
                                     entry.name.substringBeforeLast('.')
-                                        .ifEmpty { entry.name }
+                                        .takeIf { it.any { c -> c != '.' } } ?: entry.name
                                 )
                                 scope.launch {
                                     val result = try {
