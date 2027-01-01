@@ -2,6 +2,7 @@ package com.azeolxc.zwrap.data
 
 import com.azeolxc.zwrap.engine.SevenZip
 import java.io.File
+import java.util.Locale
 
 data class ArchiveEntryInfo(
     val path: String,
@@ -18,7 +19,7 @@ val ARCHIVE_EXTENSIONS = setOf(
 )
 
 fun isArchive(file: File): Boolean {
-    val name = file.name.lowercase()
+    val name = file.name.lowercase(Locale.ROOT)
     val base = if (name.endsWith(".001")) name.dropLast(4) else name
     if (base.endsWith(".tar.gz") || base.endsWith(".tar.bz2") ||
         base.endsWith(".tar.xz") || base.endsWith(".tar.zst")
@@ -155,7 +156,7 @@ fun archiveOverwriteEntry(
     destination: File,
     archive: File
 ): ArchiveEntryInfo? {
-    val protected = mutableSetOf(canonicalPath(archive).lowercase())
+    val protected = mutableSetOf(canonicalPath(archive).lowercase(Locale.ROOT))
     val parent = archive.parentFile
     if (parent != null && archive.name.endsWith(".001")) {
         val base = archive.name.dropLast(4)
@@ -164,13 +165,13 @@ fun archiveOverwriteEntry(
             if (sibling.name.startsWith("$base.") &&
                 suffix.isNotEmpty() && suffix.all { it.isDigit() }
             ) {
-                protected += canonicalPath(sibling).lowercase()
+                protected += canonicalPath(sibling).lowercase(Locale.ROOT)
             }
         }
     }
     return entries.firstOrNull { entry ->
         val target = File(destination, entry.path.replace('\\', '/'))
-        canonicalPath(target).lowercase() in protected
+        canonicalPath(target).lowercase(Locale.ROOT) in protected
     }
 }
 
