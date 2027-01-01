@@ -38,16 +38,34 @@ CapturedRun RunEngine(const std::vector<std::string> &arguments) {
     // overwrite answers. Point stdin at /dev/null so a missing answer
     // fails fast instead of hanging the calling thread forever.
     const int savedStdin = dup(STDIN_FILENO);
-    const int devNull = open("/dev/null", O_RDONLY);
-    if (devNull >= 0) {
-        dup2(devNull, STDIN_FILENO);
-        close(devNull);
-    }
     const int savedStdout = dup(STDOUT_FILENO);
     const int savedStderr = dup(STDERR_FILENO);
-    dup2(pipeFds[1], STDOUT_FILENO);
-    dup2(pipeFds[1], STDERR_FILENO);
+    const int devNull = open("/dev/null", O_RDONLY);
+    if (savedStdin < 0 || savedStdout < 0 || savedStderr < 0 ||
+        devNull < 0) {
+        if (savedStdin >= 0) close(savedStdin);
+        if (savedStdout >= 0) close(savedStdout);
+        if (savedStderr >= 0) close(savedStderr);
+        if (devNull >= 0) close(devNull);
+        close(pipeFds[0]);
+        close(pipeFds[1]);
+        return {-1, "failed to redirect engine streams"};
+    }
+    bool redirected = dup2(devNull, STDIN_FILENO) >= 0;
+    close(devNull);
+    redirected = dup2(pipeFds[1], STDOUT_FILENO) >= 0 && redirected;
+    redirected = dup2(pipeFds[1], STDERR_FILENO) >= 0 && redirected;
     close(pipeFds[1]);
+    if (!redirected) {
+        dup2(savedStdin, STDIN_FILENO);
+        dup2(savedStdout, STDOUT_FILENO);
+        dup2(savedStderr, STDERR_FILENO);
+        close(savedStdin);
+        close(savedStdout);
+        close(savedStderr);
+        close(pipeFds[0]);
+        return {-1, "failed to redirect engine streams"};
+    }
 
     std::string output;
     std::thread reader([&output, readFd = pipeFds[0]] {
