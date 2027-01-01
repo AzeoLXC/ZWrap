@@ -2,6 +2,7 @@ package com.azeolxc.zwrap.ui
 
 import androidx.annotation.DrawableRes
 import com.azeolxc.zwrap.R
+import java.util.Locale
 
 enum class ZWrapIconRes(@DrawableRes val drawableRes: Int) {
     FOLDER_DEFAULT(R.drawable.ic_folder_default),
@@ -71,7 +72,7 @@ object ZWrapIconResolver {
         if (isRootPath) return ZWrapIconRes.FOLDER_ROOT
         if (isBookmarked) return ZWrapIconRes.FOLDER_FAVORITE
         if (name.startsWith('.')) return ZWrapIconRes.FOLDER_HIDDEN
-        return when (name.lowercase()) {
+        return when (name.lowercase(Locale.ROOT)) {
             "android" -> ZWrapIconRes.FOLDER_ANDROID
             "download", "downloads" -> ZWrapIconRes.FOLDER_DOWNLOAD
             "dcim", "camera" -> ZWrapIconRes.FOLDER_DCIM
@@ -87,7 +88,7 @@ object ZWrapIconResolver {
 
     fun resolveFile(fileName: String, isSymlink: Boolean = false): ZWrapIconRes {
         if (isSymlink) return ZWrapIconRes.FILE_SYMLINK
-        val ext = fileName.substringAfterLast('.', "").lowercase()
+        val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
         return when (ext) {
             "zip", "cbz" -> ZWrapIconRes.FILE_ZIP
             "7z" -> ZWrapIconRes.FILE_7Z
