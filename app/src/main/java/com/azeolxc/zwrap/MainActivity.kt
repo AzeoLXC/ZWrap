@@ -24,7 +24,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs = remember { Prefs(this@MainActivity) }
             val systemDark = isSystemInDarkTheme()
-            var darkTheme by remember { mutableStateOf(prefs.darkTheme ?: systemDark) }
+            var darkThemeOverride by remember {
+                mutableStateOf(prefs.darkTheme)
+            }
+            val darkTheme = darkThemeOverride ?: systemDark
             SideEffect {
                 // Status bar icons must follow the in-app theme, not
                 // only the system theme enableEdgeToEdge saw at start.
@@ -51,7 +54,7 @@ class MainActivity : ComponentActivity() {
                 ZWrapApp(
                     darkTheme = darkTheme,
                     onDarkThemeChange = { dark ->
-                        darkTheme = dark
+                        darkThemeOverride = dark
                         prefs.darkTheme = dark
                     }
                 )
