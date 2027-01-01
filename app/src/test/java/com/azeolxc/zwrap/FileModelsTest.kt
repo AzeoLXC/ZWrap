@@ -291,6 +291,20 @@ class FileModelsTest {
             listOf(File("/a"), File("/"))
         ).map { it.absolutePath }
         assertEquals(listOf("/"), rootKept)
+        val interleaved = FileRepository.withoutDescendants(
+            listOf(
+                File("/Photos/img.jpg"),
+                File("/Photos-2024"),
+                File("/Photos"),
+                File("/a/b"),
+                File("/a.txt"),
+                File("/a")
+            )
+        ).map { it.absolutePath }.toSet()
+        assertEquals(
+            setOf("/Photos", "/Photos-2024", "/a", "/a.txt"),
+            interleaved
+        )
     }
 
     @Test
