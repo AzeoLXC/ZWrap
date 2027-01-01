@@ -77,16 +77,36 @@ class FileModelsTest {
 
     @Test
     fun rootStatLinesParse() {
-        val dir = FileRepository.parseRootStatLine("directory|4096|1735689600|/system/app")
+        val dir = FileRepository.parseRootStatLine(
+            File("/system"), "directory|4096|1735689600|/system/app"
+        )
         assertEquals(true, dir?.isDirectory)
         assertEquals("app", dir?.name)
         val file = FileRepository.parseRootStatLine(
+            File("/data/local/tmp"),
             "regular file|12345|1735689600|/data/local/tmp/a b.txt"
         )
         assertEquals(false, file?.isDirectory)
         assertEquals(12345L, file?.size)
         assertEquals(1735689600000L, file?.modified)
-        assertEquals(null, FileRepository.parseRootStatLine("garbage"))
+        assertEquals(
+            null,
+            FileRepository.parseRootStatLine(File("/system"), "garbage")
+        )
+        assertEquals(
+            null,
+            FileRepository.parseRootStatLine(
+                File("/system"),
+                "regular file|1|0|/storage/emulated/0/DCIM/foto.jpg"
+            )
+        )
+        assertEquals(
+            null,
+            FileRepository.parseRootStatLine(
+                File("/system"),
+                "regular file|1|0|/system/app/nested.txt"
+            )
+        )
     }
 
     @Test
@@ -163,11 +183,15 @@ class FileModelsTest {
     fun rootStatLinesRejectDotEntries() {
         assertEquals(
             null,
-            FileRepository.parseRootStatLine("directory|4096|1735689600|/system/..")
+            FileRepository.parseRootStatLine(
+                File("/system"), "directory|4096|1735689600|/system/.."
+            )
         )
         assertEquals(
             null,
-            FileRepository.parseRootStatLine("directory|4096|1735689600|/system/.")
+            FileRepository.parseRootStatLine(
+                File("/system"), "directory|4096|1735689600|/system/."
+            )
         )
     }
 
@@ -246,6 +270,47 @@ class FileModelsTest {
                     .isFailure
             )
             assertFalse(File(dest, "pipe").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun withoutDescendantsKeepsAncestorsOnly() {
+        val kept = FileRepository.withoutDescendants(
+            listOf(
+                File("/a/b/c.txt"),
+                File("/a/bc"),
+                File("/a/b"),
+                File("/a/b"),
+                File("/x")
+            )
+        ).map { it.absolutePath }
+        assertEquals(listOf("/x", "/a/b", "/a/bc"), kept)
+        val rootKept = FileRepository.withoutDescendants(
+            listOf(File("/a"), File("/"))
+        ).map { it.absolutePath }
+        assertEquals(listOf("/"), rootKept)
+    }
+
+    @Test
+    fun transferRejectsCaseInsensitiveDuplicateTargets() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val first = File(root, "a").apply { mkdirs() }
+            val second = File(root, "b").apply { mkdirs() }
+            val dest = File(root, "dest").apply { mkdirs() }
+            File(first, "FOO.txt").writeText("x")
+            File(second, "foo.txt").writeText("y")
+            val entries = listOf(
+                FileEntry(File(first, "FOO.txt"), false, 1, 0, null),
+                FileEntry(File(second, "foo.txt"), false, 1, 0, null)
+            )
+            assertTrue(
+                FileRepository.transfer(entries, dest, move = true).isFailure
+            )
+            assertTrue(File(first, "FOO.txt").exists())
+            assertTrue(File(second, "foo.txt").exists())
         } finally {
             root.deleteRecursively()
         }
