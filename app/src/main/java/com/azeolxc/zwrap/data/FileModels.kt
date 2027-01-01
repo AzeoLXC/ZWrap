@@ -66,17 +66,18 @@ fun breadcrumbSegments(path: String): List<Pair<String, String>> {
     return segments
 }
 
+private val FORMAT_UNITS = arrayOf("KB", "MB", "GB", "TB")
+
 fun formatSize(bytes: Long): String {
     if (bytes < 0) return "-"
     if (bytes < 1024) return "$bytes B"
-    val units = arrayOf("KB", "MB", "GB", "TB")
     var value = bytes.toDouble()
     var unit = -1
-    while (value >= 1024 && unit < units.lastIndex) {
+    while (value >= 1024 && unit < FORMAT_UNITS.lastIndex) {
         value /= 1024
         unit++
     }
-    return String.format(Locale.US, "%.1f %s", value, units[unit])
+    return String.format(Locale.US, "%.1f %s", value, FORMAT_UNITS[unit])
 }
 
 private val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
