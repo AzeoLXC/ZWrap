@@ -115,6 +115,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -208,13 +210,24 @@ fun ZWrapApp(
     var fabExpanded by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<String?>(null) }
     var dialogClosing by remember { mutableStateOf(false) }
+    val dialogGeneration = remember {
+        java.util.concurrent.atomic.AtomicInteger()
+    }
+    fun openDialog(name: String) {
+        dialogGeneration.incrementAndGet()
+        dialogClosing = false
+        dialog = name
+    }
     fun closeDialog() {
         val closingDialog = dialog
         if (closingDialog == null || dialogClosing) return
+        val generation = dialogGeneration.get()
         dialogClosing = true
         scope.launch {
             kotlinx.coroutines.delay(160)
-            if (dialog == closingDialog && dialogClosing) {
+            if (dialogGeneration.get() == generation &&
+                dialog == closingDialog && dialogClosing
+            ) {
                 dialog = null
                 dialogClosing = false
             }
@@ -426,8 +439,7 @@ fun ZWrapApp(
             }.onFailure { error ->
                 dialogEntry = FileEntry(file, false, file.length(), file.lastModified(), null)
                 dialogText = ""
-                dialogClosing = false
-                dialog = "archive-password"
+                openDialog("archive-password")
                 scope.launch {
                     snackbar.showSnackbar(error.message ?: "Password required")
                 }
@@ -751,7 +763,7 @@ fun ZWrapApp(
                             .clip(RoundedCornerShape(16.dp))
                             .clickable {
                                 scope.launch { drawerState.close() }
-                                dialog = "settings"
+                                openDialog("settings")
                             }
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
@@ -1277,7 +1289,7 @@ fun ZWrapApp(
                                             },
                                             onClick = {
                                                 dialogText = ""
-                                                dialog = "new-folder"
+                                                openDialog("new-folder")
                                                 showOverflowMenu = false
                                             }
                                         )
@@ -1288,7 +1300,7 @@ fun ZWrapApp(
                                             },
                                             onClick = {
                                                 dialogText = ""
-                                                dialog = "new-file"
+                                                openDialog("new-file")
                                                 showOverflowMenu = false
                                             }
                                         )
@@ -1302,7 +1314,7 @@ fun ZWrapApp(
                                                 createPassword = ""
                                                 createSplit = ""
                                                 createDeleteSources = false
-                                                dialog = "create-archive"
+                                                openDialog("create-archive")
                                                 showOverflowMenu = false
                                             }
                                         )
@@ -1330,7 +1342,7 @@ fun ZWrapApp(
                                                 Icon(InfoVector, contentDescription = null)
                                             },
                                             onClick = {
-                                                dialog = "about"
+                                                openDialog("about")
                                                 showOverflowMenu = false
                                             }
                                         )
@@ -1449,7 +1461,7 @@ fun ZWrapApp(
                                     dialogEntry = selectedEntries.first()
                                     extractPassword = ""
                                     extractOverwrite = ArchiveEngine.Overwrite.SKIP
-                                    dialog = "extract"
+                                    openDialog("extract")
                                 }
                             }
                             SelectionAction(ArchiveVector, "Compress") {
@@ -1461,7 +1473,7 @@ fun ZWrapApp(
                                 createPassword = ""
                                 createSplit = ""
                                 createDeleteSources = false
-                                dialog = "create-archive"
+                                openDialog("create-archive")
                             }
                             SelectionAction(ShareVector, "Share") {
                                 shareFiles(selectedEntries.map { it.file })
@@ -1476,16 +1488,16 @@ fun ZWrapApp(
                             }
                             SelectionAction(
                                 Icons.Filled.Delete, "Delete", danger = true
-                            ) { dialog = "delete" }
+                            ) { openDialog("delete") }
                             if (selectedEntries.size == 1) {
                                 SelectionAction(PencilVector, "Rename") {
                                     dialogEntry = selectedEntries.first()
                                     dialogText = dialogEntry!!.name
-                                    dialog = "rename"
+                                    openDialog("rename")
                                 }
                                 SelectionAction(InfoVector, "Info") {
                                     dialogEntry = selectedEntries.first()
-                                    dialog = "info"
+                                    openDialog("info")
                                 }
                             }
                         }
@@ -1626,13 +1638,13 @@ fun ZWrapApp(
                             FabPill(FolderVector, "New Folder") {
                                 fabExpanded = false
                                 dialogText = ""
-                                dialog = "new-folder"
+                                openDialog("new-folder")
                             }
                             Spacer(Modifier.height(10.dp))
                             FabPill(DocumentVector, "New File") {
                                 fabExpanded = false
                                 dialogText = ""
-                                dialog = "new-file"
+                                openDialog("new-file")
                             }
                             Spacer(Modifier.height(10.dp))
                             FabPill(ArchiveVector, "Create archive") {
@@ -1641,7 +1653,7 @@ fun ZWrapApp(
                                 createPassword = ""
                                 createSplit = ""
                                 createDeleteSources = false
-                                dialog = "create-archive"
+                                openDialog("create-archive")
                             }
                             Spacer(Modifier.height(12.dp))
                             }
@@ -1699,7 +1711,7 @@ fun ZWrapApp(
                                     )
                                     extractPassword = archivePassword
                                     extractOverwrite = ArchiveEngine.Overwrite.SKIP
-                                    dialog = "extract"
+                                    openDialog("extract")
                                 }) { Text("Extract") }
                                 TextButton(onClick = {
                                     busy = "Testing archive"
@@ -1716,7 +1728,7 @@ fun ZWrapApp(
                                         }
                                         testReport = result
                                         testArchiveName = archiveFile!!.name
-                                        dialog = "test-result"
+                                        openDialog("test-result")
                                     }
                                 }) { Text("Test") }
                                 TextButton(onClick = { archiveFile = null }) {
@@ -2034,7 +2046,7 @@ fun ZWrapApp(
                                 dialogEntry = entry
                                 extractPassword = ""
                                 extractOverwrite = ArchiveEngine.Overwrite.SKIP
-                                dialog = "extract"
+                                openDialog("extract")
                             }
                             item(ShieldVector, "Test") {
                                 busy = "Testing archive"
@@ -2048,7 +2060,7 @@ fun ZWrapApp(
                                     }
                                     testReport = result
                                     testArchiveName = entry.name
-                                    dialog = "test-result"
+                                    openDialog("test-result")
                                 }
                             }
                         }
@@ -2062,7 +2074,7 @@ fun ZWrapApp(
                         createPassword = ""
                         createSplit = ""
                         createDeleteSources = false
-                        dialog = "create-archive"
+                        openDialog("create-archive")
                     }
                     item(ArchiveVector, "Compress to *.7z") {
                         selection = setOf(entry.file.absolutePath)
@@ -2071,7 +2083,7 @@ fun ZWrapApp(
                         createPassword = ""
                         createSplit = ""
                         createDeleteSources = false
-                        dialog = "create-archive"
+                        openDialog("create-archive")
                     }
                     item(SortVector, "Compress...") {
                         selection = setOf(entry.file.absolutePath)
@@ -2079,7 +2091,7 @@ fun ZWrapApp(
                         createPassword = ""
                         createSplit = ""
                         createDeleteSources = false
-                        dialog = "create-archive"
+                        openDialog("create-archive")
                     }
                 }
                 group("ACTIONS") {
@@ -2091,12 +2103,12 @@ fun ZWrapApp(
                     }
                     item(Icons.Filled.Delete, "Delete", danger = true) {
                         selection = setOf(entry.file.absolutePath)
-                        dialog = "delete"
+                        openDialog("delete")
                     }
                     item(PencilVector, "Rename") {
                         dialogEntry = entry
                         dialogText = entry.name
-                        dialog = "rename"
+                        openDialog("rename")
                     }
                     if (!entry.isDirectory) {
                         item(ShareVector, "Share") { shareFiles(listOf(entry.file)) }
@@ -2105,7 +2117,7 @@ fun ZWrapApp(
                 group("MORE") {
                     item(InfoVector, "Information") {
                         dialogEntry = entry
-                        dialog = "info"
+                        openDialog("info")
                     }
                     if (entry.isDirectory) {
                         item(Icons.Filled.Star, "Add to favorites") {
@@ -2282,7 +2294,7 @@ fun ZWrapApp(
                             modifier = Modifier.padding(vertical = 10.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHighest
                         )
-                        MenuActionRow(InfoVector, "About ZWrap") { dialog = "about" }
+                        MenuActionRow(InfoVector, "About ZWrap") { openDialog("about") }
                     }
                 },
                 confirmButton = {
@@ -3214,7 +3226,20 @@ private fun SpringDialog(
                     1.dp,
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().then(
+                    if (closing) {
+                        Modifier.pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Initial)
+                                        .changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
                     if (title != null) {
