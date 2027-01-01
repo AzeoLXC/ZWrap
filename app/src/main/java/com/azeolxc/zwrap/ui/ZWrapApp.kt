@@ -1543,7 +1543,10 @@ fun ZWrapApp(
                                     }
                                 }
                             ) { Text("Paste here") }
-                            TextButton(onClick = { clipboard = null }) { Text("Cancel") }
+                            TextButton(
+                                enabled = !transferring,
+                                onClick = { clipboard = null }
+                            ) { Text("Cancel") }
                         }
                     }
                     Row(
