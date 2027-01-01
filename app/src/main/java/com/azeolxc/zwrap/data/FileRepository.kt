@@ -27,7 +27,9 @@ object FileRepository {
     fun withoutDescendants(files: List<File>): List<File> {
         val keptPaths = mutableSetOf<String>()
         val ancestors = ArrayDeque<String>()
-        for (path in files.map { it.absolutePath }.sorted()) {
+        val ordered = files.map { it.absolutePath }
+            .sortedBy { it.replace('/', '\u0000') }
+        for (path in ordered) {
             while (ancestors.isNotEmpty()) {
                 val ancestor = ancestors.last()
                 if (path == ancestor ||
