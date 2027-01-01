@@ -331,6 +331,30 @@ class FileModelsTest {
     }
 
     @Test
+    fun searchFilterAppliesBeforeLimitAndCancellationStops() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            File(root, "match-a.txt").writeText("x")
+            File(root, "match-b.txt").writeText("x")
+            val folder = File(root, "match-folder").apply { mkdirs() }
+            File(folder, "match-c.txt").writeText("x")
+            val foldersOnly = FileRepository.search(
+                root, "match", showHidden = false, limit = 1,
+                filter = { _, isDirectory -> isDirectory }
+            )
+            assertEquals(1, foldersOnly.size)
+            assertEquals("match-folder", foldersOnly[0].name)
+            val cancelled = FileRepository.search(
+                root, "match", showHidden = false,
+                isCancelled = { true }
+            )
+            assertTrue(cancelled.isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun deleteTreeRemovesNestedContents() {
         val root = Files.createTempDirectory("zwrap-test").toFile()
         try {
