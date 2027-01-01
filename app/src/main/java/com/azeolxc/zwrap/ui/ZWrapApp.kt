@@ -3258,7 +3258,7 @@ private fun SpringDialog(
 ) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
-    LaunchedEffect(closing) { if (closing) shown = false }
+    LaunchedEffect(closing) { shown = !closing }
     Dialog(onDismissRequest = onDismissRequest) {
         AnimatedVisibility(
             visible = shown,
