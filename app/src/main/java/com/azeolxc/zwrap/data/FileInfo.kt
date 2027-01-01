@@ -10,30 +10,43 @@ import java.util.Locale
 
 data class InfoRow(val label: String, val value: String)
 
+private val SIZE_UNITS = arrayOf("KB", "MB", "GB", "TB")
+
 fun formatSizeExact(bytes: Long): String {
     if (bytes < 1024) return "$bytes B"
-    val units = arrayOf("KB", "MB", "GB", "TB")
     var value = bytes.toDouble()
     var unit = -1
-    while (value >= 1024 && unit < units.lastIndex) {
+    while (value >= 1024 && unit < SIZE_UNITS.lastIndex) {
         value /= 1024
         unit++
     }
-    return String.format(Locale.US, "%.2f%s (%dB)", value, units[unit], bytes)
+    return String.format(Locale.US, "%.2f%s (%dB)", value, SIZE_UNITS[unit], bytes)
 }
 
-fun md5Of(file: File): String? = runCatching {
-    val digest = MessageDigest.getInstance("MD5")
-    file.inputStream().use { input ->
-        val buffer = ByteArray(128 * 1024)
-        while (true) {
-            val read = input.read(buffer)
-            if (read < 0) break
-            digest.update(buffer, 0, read)
-        }
+fun md5Of(file: File): String? {
+    val regular = try {
+        android.system.OsConstants.S_ISREG(
+            android.system.Os.stat(file.absolutePath).st_mode
+        )
+    } catch (error: android.system.ErrnoException) {
+        false
+    } catch (error: Throwable) {
+        file.isFile
     }
-    digest.digest().joinToString("") { "%02x".format(it) }
-}.getOrNull()
+    if (!regular) return null
+    return runCatching {
+        val digest = MessageDigest.getInstance("MD5")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(128 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+}
 
 private val AUDIO_EXTENSIONS = setOf(
     "mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma", "amr"
