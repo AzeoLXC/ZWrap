@@ -1510,28 +1510,35 @@ fun ZWrapApp(
                                     val destination = currentDir
                                     transferring = true
                                     scope.launch {
-                                        val result = try {
-                                            withContext(Dispatchers.IO) {
+                                        try {
+                                            val result = withContext(Dispatchers.IO) {
                                                 FileRepository.transfer(
                                                     clip.entries, destination, clip.move
                                                 )
                                             }
+                                            loadEntries()
+                                            if (result.isSuccess &&
+                                                clipboard === clip
+                                            ) {
+                                                clipboard = null
+                                            }
+                                            launch {
+                                                snackbar.showSnackbar(
+                                                    if (result.isSuccess) {
+                                                        if (clip.move) {
+                                                            "Moved"
+                                                        } else {
+                                                            "Copied"
+                                                        }
+                                                    } else {
+                                                        result.exceptionOrNull()
+                                                            ?.message
+                                                            ?: "Operation failed"
+                                                    }
+                                                )
+                                            }
                                         } finally {
                                             transferring = false
-                                        }
-                                        loadEntries()
-                                        if (result.isSuccess && clipboard === clip) {
-                                            clipboard = null
-                                        }
-                                        launch {
-                                            snackbar.showSnackbar(
-                                                if (result.isSuccess) {
-                                                    if (clip.move) "Moved" else "Copied"
-                                                } else {
-                                                    result.exceptionOrNull()?.message
-                                                        ?: "Operation failed"
-                                                }
-                                            )
                                         }
                                     }
                                 }
