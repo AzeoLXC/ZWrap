@@ -67,7 +67,8 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
                 path = line.removePrefix("Path = ").trim()
             }
             line.startsWith("Size = ") -> if (field("Size")) {
-                size = line.removePrefix("Size = ").trim().toLongOrNull() ?: 0L
+                val parsed = line.removePrefix("Size = ").trim().toLongOrNull()
+                if (parsed == null) invalid = true else size = parsed
             }
             line.startsWith("Folder = ") -> if (field("Folder")) {
                 folder = line.removePrefix("Folder = ").trim() == "+"
@@ -175,6 +176,45 @@ fun archiveOverwriteEntry(
     }
 }
 
+internal fun extractionEscapeEntry(
+    entries: List<ArchiveEntryInfo>,
+    destination: File,
+    checkTarget: Boolean
+): ArchiveEntryInfo? {
+    val destinationCanon = canonicalPath(destination).lowercase(Locale.ROOT)
+    val destinationPrefix = destinationCanon.trimEnd('/') + "/"
+    val ancestorCanon = mutableMapOf<String, String>()
+    fun escapes(file: File): Boolean {
+        val canon = ancestorCanon.getOrPut(file.absolutePath) {
+            canonicalPath(file).lowercase(Locale.ROOT)
+        }
+        return canon != destinationCanon &&
+            !canon.startsWith(destinationPrefix)
+    }
+    for (entry in entries) {
+        val normalized = entry.path.replace('\\', '/')
+        if (normalized.split('/').all { it.isEmpty() || it == "." }) continue
+        val target = File(destination, normalized)
+        var ancestor = target.parentFile
+        while (ancestor != null &&
+            ancestor.absolutePath.length > destination.absolutePath.length
+        ) {
+            if (FileRepository.existsOrSymlink(ancestor) &&
+                escapes(ancestor)
+            ) {
+                return entry
+            }
+            ancestor = ancestor.parentFile
+        }
+        if (checkTarget && FileRepository.existsOrSymlink(target) &&
+            escapes(target)
+        ) {
+            return entry
+        }
+    }
+    return null
+}
+
 object ArchiveEngine {
 
     fun list(archive: File, password: String?): Result<List<ArchiveEntryInfo>> {
@@ -247,6 +287,16 @@ object ArchiveEngine {
             return Result.failure(it)
         }
         validateExtraction(listing).getOrElse { return Result.failure(it) }
+        extractionEscapeEntry(
+            listing, destination, overwrite == Overwrite.OVERWRITE
+        )?.let { entry ->
+            return Result.failure(
+                IllegalStateException(
+                    "Extraction would write outside the destination: " +
+                        entry.path
+                )
+            )
+        }
         if (overwrite == Overwrite.OVERWRITE) {
             archiveOverwriteEntry(listing, destination, archive)?.let { entry ->
                 return Result.failure(
@@ -292,12 +342,16 @@ object ArchiveEngine {
         splitMegabytes: Int?,
         deleteSources: Boolean
     ): Result<File> {
-        if (FileRepository.existsOrSymlink(output)) {
+        if (format !in streamFormats &&
+            FileRepository.existsOrSymlink(output)
+        ) {
             return Result.failure(
                 IllegalStateException("${output.name} already exists")
             )
         }
-        if (splitMegabytes != null && splitMegabytes > 0) {
+        if (format !in streamFormats &&
+            splitMegabytes != null && splitMegabytes > 0
+        ) {
             existingSplitVolume(output)?.let { volume ->
                 return Result.failure(
                     IllegalStateException("${volume.name} already exists")
