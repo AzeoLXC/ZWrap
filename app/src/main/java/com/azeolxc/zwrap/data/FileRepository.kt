@@ -1,10 +1,12 @@
 package com.azeolxc.zwrap.data
 
-import java.io.File
-import java.util.Locale
+import android.os.Build
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import android.system.StructStat
+import java.io.File
+import java.util.Locale
 
 internal fun canonicalPath(file: File): String =
     runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
@@ -55,24 +57,51 @@ object FileRepository {
     private fun visibleChildCount(directory: File, showHidden: Boolean): Int? =
         directory.list()?.count { showHidden || !it.startsWith(".") }
 
+    private fun statModifiedMillis(stat: StructStat): Long =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            stat.st_mtim.tv_sec * 1000L + stat.st_mtim.tv_nsec / 1_000_000L
+        } else {
+            stat.st_mtime * 1000L
+        }
+
+    private fun entryFor(child: File, showHidden: Boolean): FileEntry {
+        try {
+            val stat = Os.stat(child.absolutePath)
+            val directory = OsConstants.S_ISDIR(stat.st_mode)
+            return FileEntry(
+                file = child,
+                isDirectory = directory,
+                size = if (directory) 0L else stat.st_size,
+                modified = statModifiedMillis(stat),
+                childCount = if (directory) {
+                    visibleChildCount(child, showHidden)
+                } else {
+                    null
+                }
+            )
+        } catch (error: ErrnoException) {
+            return FileEntry(child, false, 0L, 0L, null)
+        } catch (error: Throwable) {
+            val directory = child.isDirectory
+            return FileEntry(
+                file = child,
+                isDirectory = directory,
+                size = if (directory) 0L else child.length(),
+                modified = child.lastModified(),
+                childCount = if (directory) {
+                    visibleChildCount(child, showHidden)
+                } else {
+                    null
+                }
+            )
+        }
+    }
+
     fun list(directory: File, showHidden: Boolean): List<FileEntry> {
         val children = directory.listFiles() ?: return emptyList()
         return children
             .filter { showHidden || !it.name.startsWith(".") }
-            .map { child ->
-                val directory = child.isDirectory
-                FileEntry(
-                    file = child,
-                    isDirectory = directory,
-                    size = if (directory) 0L else child.length(),
-                    modified = child.lastModified(),
-                    childCount = if (directory) {
-                        visibleChildCount(child, showHidden)
-                    } else {
-                        null
-                    }
-                )
-            }
+            .map { child -> entryFor(child, showHidden) }
     }
 
     fun listRoot(directory: File, showHidden: Boolean): List<FileEntry> {
@@ -109,23 +138,60 @@ object FileRepository {
         )
     }
 
-    fun search(root: File, query: String, showHidden: Boolean, limit: Int = 500): List<FileEntry> {
+    fun search(
+        root: File,
+        query: String,
+        showHidden: Boolean,
+        limit: Int = 500,
+        filter: (File, Boolean) -> Boolean = { _, _ -> true },
+        isCancelled: () -> Boolean = { false }
+    ): List<FileEntry> {
         if (query.isBlank()) return emptyList()
         val results = mutableListOf<FileEntry>()
         val stack = ArrayDeque<File>()
         stack.add(root)
-        while (stack.isNotEmpty() && results.size < limit) {
+        while (stack.isNotEmpty() && results.size < limit && !isCancelled()) {
             val dir = stack.removeLast()
             val children = dir.listFiles() ?: continue
             for (child in children) {
                 if (!showHidden && child.name.startsWith(".")) continue
-                val directory = child.isDirectory
-                if (child.name.contains(query, ignoreCase = true)) {
+                var directory = false
+                var size = 0L
+                var modified = 0L
+                var symlink = false
+                try {
+                    val lstat = Os.lstat(child.absolutePath)
+                    if (OsConstants.S_ISLNK(lstat.st_mode)) {
+                        symlink = true
+                        try {
+                            val stat = Os.stat(child.absolutePath)
+                            directory = OsConstants.S_ISDIR(stat.st_mode)
+                            size = stat.st_size
+                            modified = statModifiedMillis(stat)
+                        } catch (error: ErrnoException) {
+                            size = 0L
+                        }
+                    } else {
+                        directory = OsConstants.S_ISDIR(lstat.st_mode)
+                        size = lstat.st_size
+                        modified = statModifiedMillis(lstat)
+                    }
+                } catch (error: ErrnoException) {
+                    size = 0L
+                } catch (error: Throwable) {
+                    directory = child.isDirectory
+                    size = child.length()
+                    modified = child.lastModified()
+                    symlink = isSymlink(child)
+                }
+                if (child.name.contains(query, ignoreCase = true) &&
+                    filter(child, directory)
+                ) {
                     results += FileEntry(
                         file = child,
                         isDirectory = directory,
-                        size = if (directory) 0L else child.length(),
-                        modified = child.lastModified(),
+                        size = if (directory) 0L else size,
+                        modified = modified,
                         childCount = if (directory) {
                             visibleChildCount(child, showHidden)
                         } else {
@@ -134,7 +200,7 @@ object FileRepository {
                     )
                     if (results.size >= limit) break
                 }
-                if (directory && !isSymlink(child)) {
+                if (directory && !symlink) {
                     stack.add(child)
                 }
             }
@@ -262,13 +328,14 @@ object FileRepository {
     }
 
     private fun copyRecursively(source: File, target: File, buffer: ByteArray) {
-        val mode = try {
-            Os.lstat(source.absolutePath).st_mode
+        val stat = try {
+            Os.lstat(source.absolutePath)
         } catch (error: ErrnoException) {
             throw IllegalStateException("Could not read: ${source.name}")
         } catch (error: Throwable) {
             null
         }
+        val mode = stat?.st_mode
         if (mode != null) {
             check(!OsConstants.S_ISLNK(mode)) {
                 "Symbolic links are not copied: ${source.name}"
@@ -284,7 +351,7 @@ object FileRepository {
             source.isDirectory
         }
         if (directory) {
-            check(target.mkdirs() || target.isDirectory) { "Could not create ${target.name}" }
+            check(target.mkdir() || target.isDirectory) { "Could not create ${target.name}" }
             val children = source.listFiles()
             check(children != null) { "Could not read folder: ${source.name}" }
             children.forEach { child ->
@@ -306,7 +373,9 @@ object FileRepository {
                     }
                 }
             }
-            target.setLastModified(source.lastModified())
+            target.setLastModified(
+                stat?.let { statModifiedMillis(it) } ?: source.lastModified()
+            )
         }
     }
 }
