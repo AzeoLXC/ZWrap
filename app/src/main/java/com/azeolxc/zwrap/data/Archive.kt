@@ -216,9 +216,10 @@ fun archiveOverwriteEntry(
         val normalized = entry.path.replace('\\', '/').trimEnd('/')
         val baseName = normalized.substringAfterLast('/')
             .lowercase(Locale.ROOT)
-        baseName in protectedNames &&
-            canonicalPath(File(destination, normalized))
-                .lowercase(Locale.ROOT) in protected
+        val target = File(destination, normalized)
+        (baseName in protectedNames ||
+            FileRepository.existsOrSymlink(target)) &&
+            canonicalPath(target).lowercase(Locale.ROOT) in protected
     }
 }
 
