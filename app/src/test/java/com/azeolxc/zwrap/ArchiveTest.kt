@@ -213,6 +213,27 @@ class ArchiveTest {
             assertTrue(
                 archiveOverwriteEntry(nestedSameName, root, archive) == null
             )
+            val dotSegment =
+                listOf(ArchiveEntryInfo("backup.zip/.", 1, false, ""))
+            assertTrue(
+                archiveOverwriteEntry(dotSegment, root, archive) != null
+            )
+            val alias = File(root, "alias.zip")
+            val linked = runCatching {
+                java.nio.file.Files.createSymbolicLink(
+                    alias.toPath(), archive.toPath()
+                )
+            }.isSuccess
+            if (linked) {
+                val aliasEntry =
+                    listOf(ArchiveEntryInfo("alias.zip", 1, false, ""))
+                assertTrue(
+                    archiveOverwriteEntry(aliasEntry, root, archive) != null
+                )
+                assertTrue(
+                    archiveOverwriteEntry(clash, root, alias) != null
+                )
+            }
         } finally {
             root.deleteRecursively()
         }
