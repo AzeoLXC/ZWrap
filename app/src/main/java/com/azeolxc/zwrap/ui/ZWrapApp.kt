@@ -199,6 +199,7 @@ fun ZWrapApp(
     var showHidden by remember { mutableStateOf(prefs.showHidden) }
     var bookmarks by remember { mutableStateOf(prefs.bookmarks) }
     var rootEnabled by remember { mutableStateOf(prefs.rootEnabled) }
+    var rootPending by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf<String?>(null) }
     var hasAccess by remember { mutableStateOf(hasAllFilesAccess()) }
     var safTree by remember { mutableStateOf<Uri?>(null) }
@@ -295,15 +296,13 @@ fun ZWrapApp(
         val root = rootEnabled
         val job = currentCoroutineContext()[Job]
         fun matchesFilter(file: File, isDirectory: Boolean): Boolean {
-            val ext = if (isDirectory) {
-                ""
-            } else {
-                file.extension.uppercase(java.util.Locale.ROOT)
-            }
+            if (filter == null) return true
+            if (filter == "Folder") return isDirectory
+            if (isDirectory) return false
+            if (filter == "Archive") return isArchive(file)
+            val ext = file.extension.uppercase(java.util.Locale.ROOT)
             return when (filter) {
-                "Folder" -> isDirectory
                 "APK" -> ext == "APK"
-                "Archive" -> !isDirectory && isArchive(file)
                 "Audio" -> ext in AUDIO_EXTENSIONS
                 "Document" -> ext in DOCUMENT_EXTENSIONS
                 "Image" -> ext in IMAGE_EXTENSIONS
@@ -321,7 +320,11 @@ fun ZWrapApp(
                 } else {
                     normal
                 }
-                base.filter { matchesFilter(it.file, it.isDirectory) }
+                if (filter == null) {
+                    base
+                } else {
+                    base.filter { matchesFilter(it.file, it.isDirectory) }
+                }
             } else {
                 FileRepository.search(
                     dir, query, hidden,
@@ -345,8 +348,12 @@ fun ZWrapApp(
         selection = emptySet()
     }
 
-    LaunchedEffect(currentDir, sortMode, sortDescending, showHidden, searchQuery, searchFilter) {
+    LaunchedEffect(currentDir) {
         prefs.lastPath = currentDir.absolutePath
+    }
+
+    LaunchedEffect(currentDir, sortMode, sortDescending, showHidden, searchQuery, searchFilter) {
+        loadGeneration.incrementAndGet()
         if (!searchQuery.isNullOrBlank()) {
             kotlinx.coroutines.delay(250)
         }
@@ -513,20 +520,24 @@ fun ZWrapApp(
 
 
     fun toggleRoot() {
+        if (rootPending) return
         if (rootEnabled) {
             rootEnabled = false
             prefs.rootEnabled = false
             scope.launch { loadEntries() }
         } else {
+            rootPending = true
             scope.launch {
                 val granted = withContext(Dispatchers.IO) {
                     runCatching {
                         val process = ProcessBuilder("su", "-c", "id")
                             .redirectErrorStream(true).start()
-                        val output = process.inputStream.bufferedReader().readText()
+                        val output = process.inputStream.bufferedReader()
+                            .use { it.readText() }
                         process.waitFor() == 0 && output.contains("uid=0")
                     }.getOrDefault(false)
                 }
+                rootPending = false
                 rootEnabled = granted
                 prefs.rootEnabled = granted
                 if (granted) loadEntries()
@@ -1046,7 +1057,7 @@ fun ZWrapApp(
                                                     .take(index + 1)
                                                     .joinToString("/")
                                                 if (File(target).isDirectory) {
-                                                    currentDir = File(target)
+                                                    navigateTo(File(target))
                                                 }
                                             }
                                         )
@@ -1837,7 +1848,7 @@ fun ZWrapApp(
                             }
                         }
                     }
-                    loading -> {
+                    loading && entries.isEmpty() -> {
                         Text(
                             "Loading…",
                             modifier = Modifier.align(Alignment.Center)
@@ -1879,8 +1890,10 @@ fun ZWrapApp(
                                         selection = toggle(selection, entry)
                                     },
                                     onClick = {
-                                        if (entry.isDirectory) {
-                                            currentDir = entry.file
+                                        if (selection.isNotEmpty()) {
+                                            selection = toggle(selection, entry)
+                                        } else if (entry.isDirectory) {
+                                            navigateTo(entry.file)
                                         } else {
                                             contextEntry = entry
                                         }
@@ -1928,7 +1941,7 @@ fun ZWrapApp(
                                         if (selection.isNotEmpty()) {
                                             selection = toggle(selection, entry)
                                         } else if (entry.isDirectory) {
-                                            currentDir = entry.file
+                                            navigateTo(entry.file)
                                         } else {
                                             contextEntry = entry
                                         }
@@ -2350,14 +2363,15 @@ fun ZWrapApp(
                 closing = dialogClosing,
                 onConfirm = {
                     val name = dialogText.trim()
+                    val dir = currentDir
                     closeDialog()
                     if (name.isNotEmpty()) {
                         runOperation(
                             {
                                 if (isFolder) {
-                                    FileRepository.createFolder(currentDir, name)
+                                    FileRepository.createFolder(dir, name)
                                 } else {
-                                    FileRepository.createFile(currentDir, name)
+                                    FileRepository.createFile(dir, name)
                                 }
                             },
                             if (isFolder) "Folder created" else "File created"
@@ -2416,8 +2430,11 @@ fun ZWrapApp(
                     mutableStateOf<List<InfoRow>?>(null)
                 }
                 LaunchedEffect(entry.file.absolutePath) {
+                    val job = currentCoroutineContext()[Job]
                     rows = withContext(Dispatchers.IO) {
-                        detailedInfo(context, entry)
+                        detailedInfo(context, entry) {
+                            job?.isActive == false
+                        }
                     }
                 }
                 SpringDialog(
