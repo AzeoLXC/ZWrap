@@ -13,6 +13,7 @@ data class InfoRow(val label: String, val value: String)
 private val SIZE_UNITS = arrayOf("KB", "MB", "GB", "TB")
 
 fun formatSizeExact(bytes: Long): String {
+    if (bytes < 0) return "-"
     if (bytes < 1024) return "$bytes B"
     var value = bytes.toDouble()
     var unit = -1
@@ -140,7 +141,7 @@ private fun archiveInfo(file: File, ext: String, rows: MutableList<InfoRow>) {
     rows += InfoRow("Type", ext)
     val entries = ArchiveEngine.list(file, null).getOrNull() ?: return
     val files = entries.filter { !it.isDirectory }
-    val contentSize = files.sumOf { it.size }
+    val contentSize = files.filter { it.size >= 0 }.sumOf { it.size }
     rows += InfoRow("File count", files.size.toString())
     rows += InfoRow("Content size", formatSizeExact(contentSize))
     if (contentSize > 0) {
