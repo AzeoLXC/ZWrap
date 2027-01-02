@@ -135,6 +135,55 @@ class ArchiveTest {
     }
 
     @Test
+    fun listingPathsKeepLeadingAndTrailingSpaces() {
+        val output = "Path =  spaced/name .txt \nSize = 5\n" +
+            "Symbolic Link =  target \n"
+        val entries = parseArchiveListing(output)
+        assertEquals(1, entries.size)
+        assertEquals(" spaced/name .txt ", entries[0].path)
+        assertEquals(" target ", entries[0].link)
+    }
+
+    @Test
+    fun extractOverwriteOfSiblingVolumesIsDetected() {
+        val root = java.nio.file.Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val part = File(root, "x.part1.rar").apply { writeText("x") }
+            File(root, "x.part2.rar").writeText("y")
+            assertTrue(
+                archiveOverwriteEntry(
+                    listOf(ArchiveEntryInfo("x.part2.rar", 1, false, "")),
+                    root, part
+                ) != null
+            )
+            val zip = File(root, "y.zip").apply { writeText("x") }
+            File(root, "y.z01").writeText("y")
+            assertTrue(
+                archiveOverwriteEntry(
+                    listOf(ArchiveEntryInfo("y.z01", 1, false, "")),
+                    root, zip
+                ) != null
+            )
+            val rar = File(root, "z.rar").apply { writeText("x") }
+            File(root, "z.r00").writeText("y")
+            assertTrue(
+                archiveOverwriteEntry(
+                    listOf(ArchiveEntryInfo("z.r00", 1, false, "")),
+                    root, rar
+                ) != null
+            )
+            assertTrue(
+                archiveOverwriteEntry(
+                    listOf(ArchiveEntryInfo("other.rar", 1, false, "")),
+                    root, rar
+                ) == null
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun extractOverwriteOfArchiveItselfIsDetected() {
         val root = java.nio.file.Files.createTempDirectory("zwrap-test").toFile()
         try {
