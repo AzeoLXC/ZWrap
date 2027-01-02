@@ -5,6 +5,7 @@
 #include <cstring>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <fcntl.h>
@@ -86,7 +87,7 @@ CapturedRun RunEngine(const std::vector<std::string> &arguments) {
     close(savedStderr);
 
     reader.join();
-    return {exitCode, output};
+    return {exitCode, std::move(output)};
 }
 
 }
