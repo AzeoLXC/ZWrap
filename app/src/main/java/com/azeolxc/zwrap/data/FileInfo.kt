@@ -23,7 +23,7 @@ fun formatSizeExact(bytes: Long): String {
     return String.format(Locale.US, "%.2f%s (%dB)", value, SIZE_UNITS[unit], bytes)
 }
 
-fun md5Of(file: File): String? {
+fun md5Of(file: File, isCancelled: () -> Boolean = { false }): String? {
     val regular = try {
         android.system.OsConstants.S_ISREG(
             android.system.Os.stat(file.absolutePath).st_mode
@@ -39,6 +39,7 @@ fun md5Of(file: File): String? {
         file.inputStream().use { input ->
             val buffer = ByteArray(128 * 1024)
             while (true) {
+                if (isCancelled()) return@runCatching null
                 val read = input.read(buffer)
                 if (read < 0) break
                 digest.update(buffer, 0, read)
@@ -55,17 +56,27 @@ private val IMAGE_EXTENSIONS = setOf(
     "png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "heif", "avif"
 )
 
-fun detailedInfo(context: Context, entry: FileEntry): List<InfoRow> {
+fun detailedInfo(
+    context: Context,
+    entry: FileEntry,
+    isCancelled: () -> Boolean = { false }
+): List<InfoRow> {
     val rows = mutableListOf<InfoRow>()
     val file = entry.file
     if (entry.isDirectory) {
         var count = 0L
         var size = 0L
+        var incomplete = false
         val stack = ArrayDeque<File>()
         stack.addLast(file)
-        while (stack.isNotEmpty()) {
+        while (stack.isNotEmpty() && !isCancelled()) {
             val dir = stack.removeLast()
-            dir.listFiles()?.forEach { child ->
+            val children = dir.listFiles()
+            if (children == null) {
+                incomplete = true
+                continue
+            }
+            children.forEach { child ->
                 val stat = runCatching {
                     android.system.Os.lstat(child.absolutePath)
                 }.getOrNull() ?: return@forEach
@@ -76,15 +87,19 @@ fun detailedInfo(context: Context, entry: FileEntry): List<InfoRow> {
                         count++
                         size += stat.st_size
                     }
+                    else -> count++
                 }
             }
         }
         rows += InfoRow("File count", count.toString())
         rows += InfoRow("Size", formatSizeExact(size))
+        if (incomplete) {
+            rows += InfoRow("Note", "Some folders could not be read")
+        }
         return rows
     }
     rows += InfoRow("Size", formatSizeExact(entry.size))
-    md5Of(file)?.let { rows += InfoRow("MD5", it) }
+    md5Of(file, isCancelled)?.let { rows += InfoRow("MD5", it) }
     val ext = entry.extension.lowercase(java.util.Locale.ROOT)
     when {
         ext == "apk" -> apkInfo(context, file, rows)
@@ -135,7 +150,8 @@ private fun archiveInfo(file: File, ext: String, rows: MutableList<InfoRow>) {
 }
 
 private fun audioInfo(file: File, rows: MutableList<InfoRow>) {
-    val retriever = MediaMetadataRetriever()
+    val retriever = runCatching { MediaMetadataRetriever() }.getOrNull()
+        ?: return
     runCatching {
         retriever.setDataSource(file.absolutePath)
         retriever.extractMetadata(
