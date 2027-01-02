@@ -148,6 +148,7 @@ import com.azeolxc.zwrap.data.hasAllFilesAccess
 import com.azeolxc.zwrap.data.listStorageVolumes
 import com.azeolxc.zwrap.data.sortEntries
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -205,6 +206,7 @@ fun ZWrapApp(
     var safTree by remember { mutableStateOf<Uri?>(null) }
     var safStack by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var safEntries by remember { mutableStateOf<List<SafEntry>>(emptyList()) }
+    var safLoading by remember { mutableStateOf(false) }
 
     var showViewMenu by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
@@ -241,6 +243,7 @@ fun ZWrapApp(
     var archiveFile by remember { mutableStateOf<File?>(null) }
     var archiveEntries by remember { mutableStateOf<List<ArchiveEntryInfo>>(emptyList()) }
     var archivePassword by remember { mutableStateOf("") }
+    var archivePasswordPath by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     var testReport by remember {
         mutableStateOf<ArchiveEngine.TestReport?>(null)
@@ -364,6 +367,7 @@ fun ZWrapApp(
         val tree = safTree ?: return
         val parentId = safStack.lastOrNull()?.first
             ?: DocumentsContract.getTreeDocumentId(tree)
+        safLoading = true
         val loaded = runCatching {
             withContext(Dispatchers.IO) {
                 val childrenUri =
@@ -395,6 +399,11 @@ fun ZWrapApp(
                 )
             }
         }
+        val current = safTree == tree &&
+            (safStack.lastOrNull()?.first
+                ?: DocumentsContract.getTreeDocumentId(tree)) == parentId
+        if (!current) return
+        safLoading = false
         loaded.onSuccess { safEntries = it }
             .onFailure { error ->
                 if (error is CancellationException) throw error
@@ -448,6 +457,9 @@ fun ZWrapApp(
         }
     }
 
+    fun knownPassword(file: File): String =
+        if (archivePasswordPath == file.absolutePath) archivePassword else ""
+
     fun openArchive(file: File, password: String? = null) {
         busy = "Opening archive"
         scope.launch {
@@ -462,6 +474,7 @@ fun ZWrapApp(
                 archiveFile = file
                 archiveEntries = it
                 archivePassword = password ?: ""
+                archivePasswordPath = file.absolutePath
             }.onFailure { error ->
                 dialogEntry = FileEntry(file, false, file.length(), file.lastModified(), null)
                 dialogText = ""
@@ -1158,9 +1171,9 @@ fun ZWrapApp(
                                                     )
                                                     Spacer(Modifier.width(12.dp))
                                                     Text(
-                                                        mode.name.lowercase()
+                                                        mode.name.lowercase(Locale.ROOT)
                                                             .replaceFirstChar {
-                                                                it.uppercase()
+                                                                it.uppercase(Locale.ROOT)
                                                             },
                                                         modifier = Modifier.weight(1f)
                                                     )
@@ -1226,7 +1239,7 @@ fun ZWrapApp(
                                                     )
                                                     Spacer(Modifier.width(12.dp))
                                                     Text(
-                                                        "Sort by ${mode.name.lowercase()}",
+                                                        "Sort by ${mode.name.lowercase(Locale.ROOT)}",
                                                         modifier = Modifier.weight(1f)
                                                     )
                                                     Switch(
@@ -1487,11 +1500,14 @@ fun ZWrapApp(
                                 SelectionAction(EyeVector, "View") {
                                     val f = selectedEntries.first().file
                                     selection = emptySet()
-                                    openArchive(f)
+                                    openArchive(
+                                        f, knownPassword(f).ifEmpty { null }
+                                    )
                                 }
                                 SelectionAction(ExtractVector, "Extract") {
                                     dialogEntry = selectedEntries.first()
-                                    extractPassword = ""
+                                    extractPassword =
+                                        knownPassword(selectedEntries.first().file)
                                     extractOverwrite = ArchiveEngine.Overwrite.SKIP
                                     openDialog("extract")
                                 }
@@ -1782,6 +1798,16 @@ fun ZWrapApp(
                                 }
                             }
                             LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                if (archiveEntries.isEmpty()) {
+                                    item {
+                                        Text(
+                                            "Empty archive",
+                                            color = MaterialTheme.colorScheme
+                                                .onSurfaceVariant,
+                                            modifier = Modifier.padding(16.dp)
+                                        )
+                                    }
+                                }
                                 itemsIndexed(
                                     archiveEntries,
                                     key = { index, entry -> "$index:${entry.path}" }
@@ -1835,13 +1861,25 @@ fun ZWrapApp(
                             if (safStack.isNotEmpty()) {
                                 item {
                                     SafRow("..", true, 0L) {
-                                        safStack = safStack.dropLast(1)
+                                        if (!safLoading) {
+                                            safStack = safStack.dropLast(1)
+                                        }
                                     }
+                                }
+                            }
+                            if (safEntries.isEmpty() && !safLoading) {
+                                item {
+                                    Text(
+                                        "Empty folder",
+                                        color = MaterialTheme.colorScheme
+                                            .onSurfaceVariant,
+                                        modifier = Modifier.padding(16.dp)
+                                    )
                                 }
                             }
                             items(safEntries, key = { it.documentId }) { entry ->
                                 SafRow(entry.name, entry.isDirectory, entry.size) {
-                                    if (entry.isDirectory) {
+                                    if (entry.isDirectory && !safLoading) {
                                         safStack = safStack + (entry.documentId to entry.name)
                                     }
                                 }
@@ -1855,15 +1893,37 @@ fun ZWrapApp(
                         )
                     }
                     entries.isEmpty() -> {
-                        Text(
-                            if (searchQuery.isNullOrBlank()) {
-                                "Empty folder"
-                            } else {
-                                "No matches"
+                        PullToRefreshBox(
+                            isRefreshing = refreshing,
+                            onRefresh = {
+                                refreshing = true
+                                scope.launch {
+                                    refreshVolumes()
+                                    loadEntries()
+                                    refreshing = false
+                                }
                             },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.align(Alignment.Center)
-                        )
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                item {
+                                    Box(
+                                        modifier = Modifier.fillParentMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            if (searchQuery.isNullOrBlank()) {
+                                                "Empty folder"
+                                            } else {
+                                                "No matches"
+                                            },
+                                            color = MaterialTheme.colorScheme
+                                                .onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                     viewMode == ViewMode.GRID -> {
                         PullToRefreshBox(
@@ -2089,19 +2149,28 @@ fun ZWrapApp(
                             item(PlayVector, "Open") { openFile(entry.file) }
                         }
                         if (isArch) {
-                            item(EyeVector, "View") { openArchive(entry.file) }
+                            item(EyeVector, "View") {
+                                openArchive(
+                                    entry.file,
+                                    knownPassword(entry.file).ifEmpty { null }
+                                )
+                            }
                             item(ExtractVector, "Extract here") {
                                 dialogEntry = entry
-                                extractPassword = ""
+                                extractPassword = knownPassword(entry.file)
                                 extractOverwrite = ArchiveEngine.Overwrite.SKIP
                                 openDialog("extract")
                             }
                             item(ShieldVector, "Test") {
                                 busy = "Testing archive"
+                                val testPassword =
+                                    knownPassword(entry.file).ifEmpty { null }
                                 scope.launch {
                                     val result = try {
                                         withContext(Dispatchers.IO) {
-                                            ArchiveEngine.test(entry.file, null)
+                                            ArchiveEngine.test(
+                                                entry.file, testPassword
+                                            )
                                         }
                                     } finally {
                                         busy = null
@@ -2661,7 +2730,9 @@ fun ZWrapApp(
                                     FilterChip(
                                         selected = extractOverwrite == mode,
                                         onClick = { extractOverwrite = mode },
-                                        label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }, maxLines = 1) },
+                                        label = { Text(mode.name.lowercase(Locale.ROOT).replaceFirstChar {
+                                            it.uppercase(Locale.ROOT)
+                                        }, maxLines = 1) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -2796,6 +2867,17 @@ fun ZWrapApp(
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (selectedEntries.isEmpty() &&
+                            (!searchQuery.isNullOrBlank() ||
+                                searchFilter != null || !showHidden)
+                        ) {
+                            Text(
+                                "Hidden or filtered-out items in this " +
+                                    "folder are not included",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                         Text(
                             "Format",
                             fontSize = 13.sp,
