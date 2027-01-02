@@ -208,6 +208,11 @@ class ArchiveTest {
             assertTrue(
                 archiveOverwriteEntry(caseClash, root, archive) != null
             )
+            val nestedSameName =
+                listOf(ArchiveEntryInfo("sub/backup.zip", 1, false, ""))
+            assertTrue(
+                archiveOverwriteEntry(nestedSameName, root, archive) == null
+            )
         } finally {
             root.deleteRecursively()
         }
