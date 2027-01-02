@@ -106,14 +106,18 @@ object FileRepository {
 
     fun listRoot(directory: File, showHidden: Boolean): List<FileEntry> {
         val quoted = "'" + directory.absolutePath.replace("'", "'\\''") + "'"
-        val globs = if (showHidden) "$quoted/* $quoted/.[!.]*" else "$quoted/*"
+        val globs = if (showHidden) {
+            "$quoted/* $quoted/.[!.]* $quoted/..?*"
+        } else {
+            "$quoted/*"
+        }
         val script = "for f in $globs; do " +
             "[ -e \"\$f\" ] || [ -L \"\$f\" ] || continue; " +
             "stat -c '%F|%s|%Y|%n' \"\$f\"; done"
         val process = runCatching {
             ProcessBuilder("su", "-c", script).redirectErrorStream(true).start()
         }.getOrNull() ?: return emptyList()
-        val output = process.inputStream.bufferedReader().readText()
+        val output = process.inputStream.bufferedReader().use { it.readText() }
         process.waitFor()
         return output.lineSequence()
             .mapNotNull { parseRootStatLine(directory, it) }
@@ -234,8 +238,8 @@ object FileRepository {
     }
 
     fun rename(entry: FileEntry, newName: String): Result<File> = runCatching {
-        val newName = checkedName(newName)
         if (newName == entry.name) return@runCatching entry.file
+        val newName = checkedName(newName)
         val target = File(entry.file.parentFile, newName)
         if (existsOrSymlink(target)) {
             val sameFile = newName.equals(entry.name, ignoreCase = true) &&
