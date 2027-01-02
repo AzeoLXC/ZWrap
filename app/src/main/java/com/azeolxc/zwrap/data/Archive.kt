@@ -59,12 +59,12 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
     }
 
     for (rawLine in output.lineSequence()) {
-        val line = rawLine.trim()
+        val line = rawLine.removeSuffix("\r")
         if (line.startsWith("----------")) continue
         when {
             line.startsWith("Path = ") -> {
                 flush()
-                path = line.removePrefix("Path = ").trim()
+                path = line.removePrefix("Path = ")
             }
             line.startsWith("Size = ") -> if (field("Size")) {
                 val parsed = line.removePrefix("Size = ").trim().toLongOrNull()
@@ -85,13 +85,13 @@ fun parseArchiveListing(output: String): List<ArchiveEntryInfo> {
                 modified = line.removePrefix("Modified = ").trim()
             }
             line.startsWith("Symbolic Link = ") -> if (field("Link")) {
-                link = line.removePrefix("Symbolic Link = ").trim()
+                link = line.removePrefix("Symbolic Link = ")
             }
             line.startsWith("Hard Link = ") -> if (field("Link")) {
-                link = line.removePrefix("Hard Link = ").trim()
+                link = line.removePrefix("Hard Link = ")
             }
             line.startsWith("Link = ") -> if (field("Link")) {
-                link = line.removePrefix("Link = ").trim()
+                link = line.removePrefix("Link = ")
             }
         }
     }
@@ -152,6 +152,45 @@ fun validateExtraction(entries: List<ArchiveEntryInfo>): Result<Unit> {
     return Result.success(Unit)
 }
 
+private fun isSiblingVolume(archiveName: String, siblingName: String): Boolean {
+    val archive = archiveName.lowercase(Locale.ROOT)
+    val sibling = siblingName.lowercase(Locale.ROOT)
+    if (archive == sibling) return false
+    val part = Regex("""^(.*)\.part\d+\.rar$""")
+    val archivePart = part.matchEntire(archive)?.groupValues?.get(1)
+    if (archivePart != null) {
+        return part.matchEntire(sibling)?.groupValues?.get(1) == archivePart
+    }
+    val numbered = Regex("""^(.*)\.(\d{3,})$""")
+    val archiveNumbered = numbered.matchEntire(archive)?.groupValues?.get(1)
+    if (archiveNumbered != null) {
+        return numbered.matchEntire(sibling)?.groupValues?.get(1) ==
+            archiveNumbered
+    }
+    val oldStyle = Regex("""^(.*)\.([rz])(\d\d)$""")
+    val archiveOld = oldStyle.matchEntire(archive)
+    if (archiveOld != null) {
+        val base = archiveOld.groupValues[1]
+        val kind = archiveOld.groupValues[2]
+        if (sibling == base + if (kind == "r") ".rar" else ".zip") {
+            return true
+        }
+        val siblingOld = oldStyle.matchEntire(sibling)
+        return siblingOld != null &&
+            siblingOld.groupValues[1] == base &&
+            siblingOld.groupValues[2] == kind
+    }
+    if (archive.endsWith(".rar") || archive.endsWith(".zip")) {
+        val base = archive.dropLast(4)
+        val kind = if (archive.endsWith(".rar")) "r" else "z"
+        val siblingOld = oldStyle.matchEntire(sibling)
+        return siblingOld != null &&
+            siblingOld.groupValues[1] == base &&
+            siblingOld.groupValues[2] == kind
+    }
+    return false
+}
+
 fun archiveOverwriteEntry(
     entries: List<ArchiveEntryInfo>,
     destination: File,
@@ -159,13 +198,9 @@ fun archiveOverwriteEntry(
 ): ArchiveEntryInfo? {
     val protected = mutableSetOf(canonicalPath(archive).lowercase(Locale.ROOT))
     val parent = archive.parentFile
-    if (parent != null && archive.name.endsWith(".001")) {
-        val base = archive.name.dropLast(4)
+    if (parent != null) {
         parent.listFiles()?.forEach { sibling ->
-            val suffix = sibling.name.removePrefix("$base.")
-            if (sibling.name.startsWith("$base.") &&
-                suffix.isNotEmpty() && suffix.all { it.isDigit() }
-            ) {
+            if (isSiblingVolume(archive.name, sibling.name)) {
                 protected += canonicalPath(sibling).lowercase(Locale.ROOT)
             }
         }
@@ -342,6 +377,7 @@ object ArchiveEngine {
         splitMegabytes: Int?,
         deleteSources: Boolean
     ): Result<File> {
+        val deduped = FileRepository.withoutDescendants(sources)
         if (format !in streamFormats &&
             FileRepository.existsOrSymlink(output)
         ) {
@@ -359,7 +395,7 @@ object ArchiveEngine {
             }
         }
         val outputPath = canonicalPath(output)
-        if (sources.any { source ->
+        if (deduped.any { source ->
                 val sourcePath = canonicalPath(source)
                 outputPath == sourcePath ||
                     outputPath.startsWith(sourcePath.trimEnd('/') + "/")
@@ -371,7 +407,7 @@ object ArchiveEngine {
         }
         if (format in streamFormats) {
             return createStream(
-                sources, output, format, level, password,
+                deduped, output, format, level, password,
                 splitMegabytes, deleteSources
             )
         }
@@ -381,14 +417,14 @@ object ArchiveEngine {
             )
         }
         val result = runCreate(
-            sources, output, format, level, password,
+            deduped, output, format, level, password,
             encryptHeaders, splitMegabytes
         )
         if (result.isSuccess ||
             (result.exitCode == 1 && outputWasWritten(output))
         ) {
             if (deleteSources && result.isSuccess) {
-                deleteSourcesOrReport(sources)?.let { return it }
+                deleteSourcesOrReport(deduped)?.let { return it }
             }
             return Result.success(firstVolume(output, splitMegabytes))
         }
