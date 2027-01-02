@@ -2875,7 +2875,8 @@ fun ZWrapApp(
                                 "Hidden or filtered-out items in this " +
                                     "folder are not included",
                                 fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.error
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant
                             )
                         }
                         Text(
