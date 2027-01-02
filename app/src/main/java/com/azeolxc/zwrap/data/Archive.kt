@@ -152,22 +152,26 @@ fun validateExtraction(entries: List<ArchiveEntryInfo>): Result<Unit> {
     return Result.success(Unit)
 }
 
+private val PART_VOLUME = Regex("""^(.*)\.part\d+\.rar$""")
+private val NUMBERED_VOLUME = Regex("""^(.*)\.(\d{3,})$""")
+private val OLD_STYLE_VOLUME = Regex("""^(.*)\.([rz])(\d\d)$""")
+
 private fun isSiblingVolume(archiveName: String, siblingName: String): Boolean {
     val archive = archiveName.lowercase(Locale.ROOT)
     val sibling = siblingName.lowercase(Locale.ROOT)
     if (archive == sibling) return false
-    val part = Regex("""^(.*)\.part\d+\.rar$""")
-    val archivePart = part.matchEntire(archive)?.groupValues?.get(1)
+    val archivePart = PART_VOLUME.matchEntire(archive)?.groupValues?.get(1)
     if (archivePart != null) {
-        return part.matchEntire(sibling)?.groupValues?.get(1) == archivePart
+        return PART_VOLUME.matchEntire(sibling)?.groupValues?.get(1) ==
+            archivePart
     }
-    val numbered = Regex("""^(.*)\.(\d{3,})$""")
-    val archiveNumbered = numbered.matchEntire(archive)?.groupValues?.get(1)
+    val archiveNumbered =
+        NUMBERED_VOLUME.matchEntire(archive)?.groupValues?.get(1)
     if (archiveNumbered != null) {
-        return numbered.matchEntire(sibling)?.groupValues?.get(1) ==
+        return NUMBERED_VOLUME.matchEntire(sibling)?.groupValues?.get(1) ==
             archiveNumbered
     }
-    val oldStyle = Regex("""^(.*)\.([rz])(\d\d)$""")
+    val oldStyle = OLD_STYLE_VOLUME
     val archiveOld = oldStyle.matchEntire(archive)
     if (archiveOld != null) {
         val base = archiveOld.groupValues[1]
@@ -199,15 +203,22 @@ fun archiveOverwriteEntry(
     val protected = mutableSetOf(canonicalPath(archive).lowercase(Locale.ROOT))
     val parent = archive.parentFile
     if (parent != null) {
-        parent.listFiles()?.forEach { sibling ->
-            if (isSiblingVolume(archive.name, sibling.name)) {
-                protected += canonicalPath(sibling).lowercase(Locale.ROOT)
+        parent.list()?.forEach { name ->
+            if (isSiblingVolume(archive.name, name)) {
+                protected += canonicalPath(File(parent, name))
+                    .lowercase(Locale.ROOT)
             }
         }
     }
+    val protectedNames = protected
+        .mapTo(mutableSetOf()) { it.substringAfterLast('/') }
     return entries.firstOrNull { entry ->
-        val target = File(destination, entry.path.replace('\\', '/'))
-        canonicalPath(target).lowercase(Locale.ROOT) in protected
+        val normalized = entry.path.replace('\\', '/').trimEnd('/')
+        val baseName = normalized.substringAfterLast('/')
+            .lowercase(Locale.ROOT)
+        baseName in protectedNames &&
+            canonicalPath(File(destination, normalized))
+                .lowercase(Locale.ROOT) in protected
     }
 }
 
@@ -304,7 +315,8 @@ object ArchiveEngine {
             folders = stat(TEST_FOLDERS)
                 ?: listing?.count { it.isDirectory }?.toLong(),
             size = stat(TEST_SIZE)
-                ?: listing?.filter { !it.isDirectory }?.sumOf { it.size },
+                ?: listing?.filter { !it.isDirectory && it.size >= 0 }
+                    ?.sumOf { it.size },
             compressed = stat(TEST_COMPRESSED) ?: archive.length(),
             detail = detailLines.joinToString("\n")
         )
@@ -549,12 +561,12 @@ object ArchiveEngine {
     private fun existingSplitVolume(output: File): File? {
         val parent = output.parentFile ?: return null
         val prefix = output.name + "."
-        return parent.listFiles()?.firstOrNull { file ->
-            file.name.startsWith(prefix) &&
-                file.name.removePrefix(prefix).let { suffix ->
+        return parent.list()?.firstOrNull { name ->
+            name.startsWith(prefix) &&
+                name.removePrefix(prefix).let { suffix ->
                     suffix.isNotEmpty() && suffix.all { it.isDigit() }
                 }
-        }
+        }?.let { File(parent, it) }
     }
 
     private fun outputWasWritten(output: File): Boolean =
@@ -565,12 +577,12 @@ object ArchiveEngine {
         if (!splitRequested) return
         val parent = output.parentFile ?: return
         val prefix = output.name + "."
-        parent.listFiles()?.forEach { file ->
-            val suffix = file.name.removePrefix(prefix)
-            if (file.name.startsWith(prefix) &&
+        parent.list()?.forEach { name ->
+            val suffix = name.removePrefix(prefix)
+            if (name.startsWith(prefix) &&
                 suffix.isNotEmpty() && suffix.all { it.isDigit() }
             ) {
-                file.delete()
+                File(parent, name).delete()
             }
         }
     }
