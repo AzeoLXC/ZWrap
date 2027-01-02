@@ -6,6 +6,7 @@ import com.azeolxc.zwrap.data.SortMode
 import com.azeolxc.zwrap.data.StorageVolumeInfo
 import com.azeolxc.zwrap.data.breadcrumbSegments
 import com.azeolxc.zwrap.data.dedupeVolumes
+import com.azeolxc.zwrap.data.formatSizeExact
 import com.azeolxc.zwrap.data.sortEntries
 import java.io.File
 import java.nio.file.Files
@@ -349,6 +350,27 @@ class FileModelsTest {
                 isCancelled = { true }
             )
             assertTrue(cancelled.isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun copyKeepsCaseVariantSiblingsAndRejectsNegativeSize() {
+        val root = Files.createTempDirectory("zwrap-test").toFile()
+        try {
+            val folder = File(root, "src").apply { mkdirs() }
+            File(folder, "A.txt").writeText("upper")
+            File(folder, "a.txt").writeText("lower")
+            val dest = File(root, "dst").apply { mkdirs() }
+            val entry = FileEntry(folder, true, 0, 0, null)
+            assertTrue(
+                FileRepository.transfer(listOf(entry), dest, move = false)
+                    .isSuccess
+            )
+            assertEquals("upper", File(dest, "src/A.txt").readText())
+            assertEquals("lower", File(dest, "src/a.txt").readText())
+            assertEquals("-", formatSizeExact(-1))
         } finally {
             root.deleteRecursively()
         }
