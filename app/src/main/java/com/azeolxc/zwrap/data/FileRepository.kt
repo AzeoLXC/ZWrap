@@ -27,31 +27,30 @@ object FileRepository {
     }
 
     fun withoutDescendants(files: List<File>): List<File> {
+        val paths = files.map { it.absolutePath }
         val keptPaths = mutableSetOf<String>()
-        val ancestors = ArrayDeque<String>()
-        val ordered = files.map { it.absolutePath }
-            .sortedBy { it.replace('/', '\u0000') }
-        for (path in ordered) {
+        val ancestors = ArrayDeque<Pair<String, String>>()
+        val ordered = paths
+            .map { it to it.replace('/', '\u0000') }
+            .sortedBy { it.second }
+        for ((path, _) in ordered) {
             while (ancestors.isNotEmpty()) {
-                val ancestor = ancestors.last()
-                if (path == ancestor ||
-                    path.startsWith(ancestor.trimEnd('/') + "/")
-                ) {
+                val (ancestor, prefix) = ancestors.last()
+                if (path == ancestor || path.startsWith(prefix)) {
                     break
                 }
                 ancestors.removeLast()
             }
             if (ancestors.isEmpty()) {
                 keptPaths += path
-                ancestors.addLast(path)
+                ancestors.addLast(path to path.trimEnd('/') + "/")
             }
         }
         val emitted = mutableSetOf<String>()
-        return files
-            .sortedBy { it.absolutePath.length }
-            .filter {
-                it.absolutePath in keptPaths && emitted.add(it.absolutePath)
-            }
+        return files.indices
+            .sortedBy { paths[it].length }
+            .filter { paths[it] in keptPaths && emitted.add(paths[it]) }
+            .map { files[it] }
     }
 
     private fun visibleChildCount(directory: File, showHidden: Boolean): Int? =
@@ -332,6 +331,7 @@ object FileRepository {
     }
 
     private fun copyRecursively(source: File, target: File, buffer: ByteArray) {
+        check(!existsOrSymlink(target)) { "Already exists: ${target.name}" }
         val stat = try {
             Os.lstat(source.absolutePath)
         } catch (error: ErrnoException) {
