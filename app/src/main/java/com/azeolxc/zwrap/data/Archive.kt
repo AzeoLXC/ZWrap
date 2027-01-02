@@ -213,7 +213,11 @@ fun archiveOverwriteEntry(
     val protectedNames = protected
         .mapTo(mutableSetOf()) { it.substringAfterLast('/') }
     return entries.firstOrNull { entry ->
-        val normalized = entry.path.replace('\\', '/').trimEnd('/')
+        val normalized = entry.path.replace('\\', '/')
+            .split('/')
+            .filter { it.isNotEmpty() && it != "." }
+            .joinToString("/")
+        if (normalized.isEmpty()) return@firstOrNull false
         val baseName = normalized.substringAfterLast('/')
             .lowercase(Locale.ROOT)
         val target = File(destination, normalized)
